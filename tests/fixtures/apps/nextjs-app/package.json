@@ -1,0 +1,14 @@
+{
+  "name": "fixture-nextjs-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build"
+  },
+  "dependencies": {
+    "next": "^15.2.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
+}

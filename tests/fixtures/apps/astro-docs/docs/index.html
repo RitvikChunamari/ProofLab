@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Guide — Astro Fixture</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111827; background: #ffffff; line-height: 1.5; }
+      header { border-bottom: 1px solid #d1d5db; padding: 14px 16px; background: #f9fafb; }
+      nav { max-width: 720px; margin: 0 auto; display: flex; gap: 16px; }
+      nav a { color: #1d4ed8; font-weight: 600; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; }
+      main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+      h1 { margin: 0 0 12px; font-size: 1.75rem; line-height: 1.2; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; }
+      input { width: 100%; max-width: 320px; min-height: 44px; padding: 10px 12px; border: 1px solid #4b5563; border-radius: 6px; font-size: 1rem; }
+      input:focus-visible, a:focus-visible { outline: 3px solid #1e40af; outline-offset: 2px; }
+      ul { padding-left: 20px; }
+      li { margin-bottom: 8px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Documentation">
+        <a href="/">Home</a>
+        <a href="/docs" aria-current="page">Guides</a>
+      </nav>
+    </header>
+    <main>
+      <h1>API Guide</h1>
+      <label for="guide-filter">Filter endpoints</label>
+      <input id="guide-filter" type="search" placeholder="Search endpoints" />
+      <ul id="endpoint-list" aria-live="polite">
+        <li data-topic="auth">Authentication tokens</li>
+        <li data-topic="webhooks">Webhook signatures</li>
+      </ul>
+    </main>
+    <script>
+      const input = document.getElementById('guide-filter');
+      const items = Array.from(document.querySelectorAll('#endpoint-list li'));
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        for (const item of items) {
+          item.hidden = q.length > 0 && !item.textContent.toLowerCase().includes(q);
+        }
+      });
+    </script>
+  </body>
+</html>

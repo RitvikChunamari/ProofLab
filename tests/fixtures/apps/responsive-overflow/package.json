@@ -1,0 +1,11 @@
+{
+  "name": "fixture-vue-responsive-overflow",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5174"
+  },
+  "dependencies": {
+    "vue": "^3.5.0"
+  }
+}

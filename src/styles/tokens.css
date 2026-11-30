@@ -1,0 +1,148 @@
+/* Hallmark · mode: redesign · genre: editorial · scope: app · surface: paper */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · Heavenly Swiss porcelain canvas, asymmetric 12-col architecture, restrained luminous topography */
+/* Hallmark · waive 23 · ultramarine reserved strictly for primary experimental action, focus, and telemetry signal */
+
+:root {
+  color-scheme: light;
+  /* Heavenly Swiss Daylight Palette (porcelain paper, warm cloud, obsidian ink, International Ultramarine) */
+  --pl-canvas: #FAF9F6;
+  --pl-surface: #FFFFFF;
+  --pl-surface-cloud: #F3F1EA;
+  --pl-surface-recessed: #EAE7DD;
+  --pl-header-glass: rgba(250, 249, 246, 0.92);
+  --pl-ink: #101218;
+  --pl-ink-secondary: #434956;
+  --pl-ink-muted: #5C6472;
+  --pl-ink-on-accent: #FFFFFF;
+  --pl-ink-on-dark: #FAF9F6;
+  --pl-rule: #DDDAD0;
+  --pl-rule-subtle: #EAE7DE;
+  --pl-rule-strong: #101218;
+  --pl-backdrop: rgba(16, 18, 24, 0.64);
+  --pl-shadow-subtle: rgba(16, 18, 24, 0.08);
+  --pl-shadow-elevated: rgba(16, 18, 24, 0.14);
+  --pl-selection-bg: #FBF5D6;
+
+  /* Functional Signal & Precision Highlight Colors */
+  --pl-accent: #143CE6;
+  --pl-accent-hover: #0E2EC0;
+  --pl-accent-tint: #EEF1FD;
+  --pl-sunlight: #F4D54A;
+  --pl-sunlight-wash: #FBF5D6;
+  --pl-signal-success: #0F6A47;
+  --pl-signal-success-bg: #ECFDF5;
+  --pl-signal-error: #B42318;
+  --pl-signal-error-hover: #911B13;
+  --pl-signal-error-bg: #FEF2F2;
+  --pl-signal-warning: #8A4B08;
+  --pl-signal-warning-bg: #FFFBEB;
+  --pl-signal-neutral-track: #E5E2D8;
+  --pl-signal-noise-band: rgba(20, 60, 230, 0.08);
+  --pl-signal-noise-rule: rgba(20, 60, 230, 0.38);
+  --pl-seg-track-bg: #F1EFE8;
+  --pl-seg-hover-bg: rgba(16, 18, 24, 0.045);
+  --pl-seg-fade-edge: rgba(250, 249, 246, 0.96);
+
+  /* Hero Luminous Topography Field Tokens (delicate architectural paper contours) */
+  --pl-topo-stroke-major: rgba(16, 18, 24, 0.105);
+  --pl-topo-stroke-minor: rgba(16, 18, 24, 0.05);
+  --pl-topo-stroke-accent: rgba(20, 60, 230, 0.19);
+  --pl-topo-glow-core: rgba(20, 60, 230, 0.075);
+  --pl-topo-glow-warm: rgba(244, 213, 74, 0.15);
+  --pl-topo-surface-veil: rgba(255, 255, 255, 0.88);
+
+  /* Interactive Preview Comparator Tokens (abstract aesthetic vs utility archetypes) */
+  --pl-preview-dark-bg: #0D1017;
+  --pl-preview-dark-surface: #161A24;
+  --pl-preview-dark-border: #2B3142;
+  --pl-preview-dark-ink: #F5F2EB;
+  --pl-preview-dark-muted: #A9B2C3;
+  --pl-preview-dark-gold: #D9B773;
+  --pl-preview-dark-gold-wash: rgba(217, 183, 115, 0.16);
+  --pl-preview-dark-glow: rgba(217, 183, 115, 0.12);
+  --pl-preview-badge-bg: rgba(16, 18, 24, 0.88);
+  --pl-preview-light-badge-bg: rgba(255, 255, 255, 0.94);
+
+  /* Self-Hosted Typography */
+  --pl-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --pl-font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --pl-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type Scale */
+  --pl-text-hero: clamp(2.35rem, 5.1vw, 4.35rem);
+  --pl-text-chapter: clamp(1.5rem, 2.6vw, 2.125rem);
+  --pl-text-numeral: clamp(2.25rem, 4vw, 3.5rem);
+  --pl-text-metric-xl: clamp(1.95rem, 3.2vw, 2.75rem);
+  --pl-text-metric-lg: clamp(1.45rem, 2.1vw, 1.875rem);
+  --pl-text-display: clamp(1.75rem, 2.8vw, 2.375rem);
+  --pl-text-h2: clamp(1.25rem, 1.9vw, 1.5625rem);
+  --pl-text-h3: 1.0625rem;
+  --pl-text-lead: clamp(1.0625rem, 1.45vw, 1.25rem);
+  --pl-text-body: 1rem;
+  --pl-text-sm: 0.875rem;
+  --pl-text-label: 0.8125rem;
+  --pl-text-xs: 0.75rem;
+
+  /* Strict 4px Spacing Scale */
+  --pl-space-1: 4px;
+  --pl-space-2: 8px;
+  --pl-space-3: 12px;
+  --pl-space-4: 16px;
+  --pl-space-5: 20px;
+  --pl-space-6: 24px;
+  --pl-space-8: 32px;
+  --pl-space-10: 40px;
+  --pl-space-12: 48px;
+  --pl-space-16: 64px;
+
+  /* Layout */
+  --pl-container-max: 1240px;
+  --pl-gutter: clamp(16px, 3vw, 40px);
+  --pl-radius-none: 0px;
+  --pl-radius-sm: 2px;
+
+  /* Motion (Emil Kowalski exponential ease-out + Swiss editorial pacing) */
+  --pl-ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --pl-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --pl-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --pl-duration-panel: 320ms;
+  --pl-duration-enter: 240ms;
+  --pl-duration-exit: 180ms;
+  --pl-duration-reveal: 380ms;
+  --pl-duration-micro: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pl-duration-panel: 0ms;
+    --pl-duration-enter: 0ms;
+    --pl-duration-exit: 0ms;
+    --pl-duration-reveal: 0ms;
+    --pl-duration-micro: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduce-motion='true'] {
+  --pl-duration-panel: 0ms;
+  --pl-duration-enter: 0ms;
+  --pl-duration-exit: 0ms;
+  --pl-duration-reveal: 0ms;
+  --pl-duration-micro: 0ms;
+}
+
+[data-reduce-motion='true'] *,
+[data-reduce-motion='true'] *::before,
+[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0ms !important;
+}

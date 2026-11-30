@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Draft Editor — Unlabelled Action Fixture</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #ffffff;
+        color: #111827;
+        padding: 24px 16px;
+      }
+
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      #save-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+        background-color: #1d4ed8;
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      #save-btn:focus-visible {
+        outline: 3px solid #1e40af;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Draft Notes</h1>
+      <p>Use the toolbar below to save your current changes.</p>
+      <div class="toolbar">
+        <button id="save-btn" type="button">
+          <svg aria-hidden="true" width="16" height="16">
+            <rect width="16" height="16" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+    </main>
+  </body>
+</html>

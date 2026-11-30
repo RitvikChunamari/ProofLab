@@ -1,0 +1,47 @@
+{
+  "name": "prooflab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "vite --port 4173 --strictPort",
+    "build": "tsc -b && vite build",
+    "build:v2": "npm run build -w @prooflab/core && npm run build -w @prooflab/adapter-web && npm run build -w @prooflab/mcp && npm run build -w @prooflab/cli",
+    "build:all": "npm run build:v2 && npm run build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "typecheck:v2": "npm run typecheck -w @prooflab/core && npm run typecheck -w @prooflab/adapter-web && npm run typecheck -w @prooflab/mcp && npm run typecheck -w @prooflab/cli",
+    "test": "vitest run",
+    "test:v2": "vitest run --config vitest.v2.config.ts",
+    "test:all": "npm test && npm run test:v2",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "prooflab": "node packages/cli/dist/bin.js",
+    "prooflab:mcp": "node packages/mcp/dist/bin.js"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/ibm-plex-sans": "^5.2.5",
+    "@fontsource/newsreader": "^5.2.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.52.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  }
+}

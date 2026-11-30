@@ -1,0 +1,11 @@
+{
+  "name": "fixture-svelte-multistep-form",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5175"
+  },
+  "dependencies": {
+    "svelte": "^5.0.0"
+  }
+}

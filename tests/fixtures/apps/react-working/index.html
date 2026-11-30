@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Catalog &amp; Order Flow — React Fixture</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #ffffff;
+        color: #111827;
+        line-height: 1.5;
+      }
+
+      header {
+        border-bottom: 1px solid #d1d5db;
+        padding: 16px;
+        background-color: #f9fafb;
+      }
+
+      .container {
+        max-width: 720px;
+        margin: 0 auto;
+        width: 100%;
+      }
+
+      main {
+        padding: 20px 16px 32px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.5rem;
+        line-height: 1.25;
+      }
+
+      p {
+        margin: 0 0 16px;
+        color: #374151;
+      }
+
+      .form-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-end;
+        margin-bottom: 20px;
+      }
+
+      .field {
+        flex: 1 1 180px;
+        min-width: 0;
+      }
+
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: #111827;
+      }
+
+      input[type="search"] {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #4b5563;
+        border-radius: 6px;
+        font-size: 1rem;
+        color: #111827;
+        background-color: #ffffff;
+      }
+
+      button {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 10px 16px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background-color: #1d4ed8;
+        color: #ffffff;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #1e40af;
+        outline-offset: 2px;
+      }
+
+      .card {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 16px;
+        background-color: #ffffff;
+      }
+
+      .card h2 {
+        margin: 0 0 6px;
+        font-size: 1.125rem;
+      }
+
+      #order-confirmation {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border-radius: 6px;
+        border: 1px solid #047857;
+        background-color: #ecfdf5;
+        color: #065f46;
+        font-weight: 600;
+      }
+
+      #order-confirmation[hidden] {
+        display: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      const ITEMS = [
+        { id: 'notebook', title: 'Field Grid Notebook', price: '$18.00' },
+        { id: 'lamp', title: 'Warm Desk Lamp', price: '$42.00' },
+      ];
+
+      function mountReactLikeApp(container) {
+        let query = '';
+        let orderedItem = null;
+
+        function render() {
+          const normalized = query.trim().toLowerCase();
+          const filtered = normalized
+            ? ITEMS.filter((item) => item.title.toLowerCase().includes(normalized))
+            : ITEMS;
+
+          container.innerHTML = '';
+
+          const header = document.createElement('header');
+          const headerInner = document.createElement('div');
+          headerInner.className = 'container';
+          headerInner.textContent = 'ProofLab Storefront';
+          header.appendChild(headerInner);
+
+          const main = document.createElement('main');
+          main.className = 'container';
+
+          const heading = document.createElement('h1');
+          heading.textContent = 'Order Supplies';
+          main.appendChild(heading);
+
+          const intro = document.createElement('p');
+          intro.textContent = 'Search the catalog and place a verified order.';
+          main.appendChild(intro);
+
+          const form = document.createElement('form');
+          form.className = 'form-row';
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const inputEl = form.querySelector('#order-search');
+            query = inputEl ? inputEl.value : '';
+            render();
+          });
+
+          const field = document.createElement('div');
+          field.className = 'field';
+          const label = document.createElement('label');
+          label.setAttribute('for', 'order-search');
+          label.textContent = 'Search catalog';
+          const input = document.createElement('input');
+          input.id = 'order-search';
+          input.type = 'search';
+          input.name = 'query';
+          input.value = query;
+          field.append(label, input);
+
+          const searchBtn = document.createElement('button');
+          searchBtn.id = 'search-btn';
+          searchBtn.type = 'submit';
+          searchBtn.textContent = 'Search';
+
+          form.append(field, searchBtn);
+          main.appendChild(form);
+
+          const results = document.createElement('section');
+          results.setAttribute('aria-label', 'Catalog results');
+          results.id = 'catalog-results';
+
+          if (filtered.length === 0) {
+            const empty = document.createElement('p');
+            empty.textContent = 'No matching supplies found.';
+            results.appendChild(empty);
+          } else {
+            for (const item of filtered) {
+              const card = document.createElement('article');
+              card.className = 'card';
+              const h2 = document.createElement('h2');
+              h2.textContent = item.title;
+              const price = document.createElement('p');
+              price.textContent = `Price: ${item.price}`;
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.id = item.id === filtered[0].id ? 'place-order-btn' : `order-${item.id}`;
+              btn.textContent = `Order ${item.title}`;
+              btn.addEventListener('click', () => {
+                orderedItem = item;
+                render();
+              });
+              card.append(h2, price, btn);
+              results.appendChild(card);
+            }
+          }
+          main.appendChild(results);
+
+          const confirmation = document.createElement('div');
+          confirmation.id = 'order-confirmation';
+          confirmation.setAttribute('role', 'status');
+          confirmation.setAttribute('aria-live', 'polite');
+          if (orderedItem) {
+            confirmation.textContent = `Order confirmed: ${orderedItem.title} (${orderedItem.price})`;
+          } else {
+            confirmation.hidden = true;
+          }
+          main.appendChild(confirmation);
+
+          container.append(header, main);
+        }
+
+        render();
+      }
+
+      const root = document.getElementById('root');
+      if (root) {
+        mountReactLikeApp(root);
+      }
+    </script>
+  </body>
+</html>

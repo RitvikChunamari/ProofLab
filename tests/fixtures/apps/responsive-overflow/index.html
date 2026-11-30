@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plan Comparison — Vue Responsive Fixture</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #ffffff;
+        color: #111827;
+        padding: 20px 16px;
+      }
+
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+      }
+
+      #pricing-table {
+        width: 520px;
+        min-width: 520px;
+        border-collapse: collapse;
+        margin-top: 16px;
+        border: 1px solid #d1d5db;
+      }
+
+      #pricing-table th,
+      #pricing-table td {
+        border: 1px solid #d1d5db;
+        padding: 10px 12px;
+        text-align: left;
+      }
+
+      #pricing-table th {
+        background-color: #f3f4f6;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      const plans = [
+        { name: 'Starter', seats: '5', storage: '20 GB', price: '$19/mo' },
+        { name: 'Team', seats: '25', storage: '200 GB', price: '$79/mo' },
+      ];
+
+      const app = document.getElementById('app');
+      if (app) {
+        const rows = plans
+          .map(
+            (plan) =>
+              `<tr><td>${plan.name}</td><td>${plan.seats}</td><td>${plan.storage}</td><td>${plan.price}</td></tr>`,
+          )
+          .join('');
+        app.innerHTML = `
+          <main>
+            <h1>Subscription Plans</h1>
+            <p>Compare available workspace tiers below.</p>
+            <table id="pricing-table">
+              <thead>
+                <tr>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Seats</th>
+                  <th scope="col">Storage</th>
+                  <th scope="col">Monthly Price</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </main>
+        `;
+      }
+    </script>
+  </body>
+</html>
