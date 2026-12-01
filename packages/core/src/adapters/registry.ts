@@ -36,4 +36,10 @@ export class AdapterRegistry {
   listSupported(): TargetPlatformAdapter[] {
     return this.listAll().filter((a) => a.supportStatus === 'supported');
   }
+
+  async disposeAll(): Promise<void> {
+    await Promise.all(
+      this.listAll().map((adapter) => adapter.dispose?.()),
+    );
+  }
 }

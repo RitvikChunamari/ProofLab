@@ -339,7 +339,11 @@ export async function probeMcpStdioHandshake(
       child.stdin.end();
       const finalize = (cleanEofExit: boolean) => {
         finish({
-          ok: tools.length === 6 && schemaCrossLlmSafe && cleanEofExit,
+          ok:
+            tools.length >= 7 &&
+            tools.some((t) => t.name === 'compare_ab_urls') &&
+            schemaCrossLlmSafe &&
+            cleanEofExit,
           serverName: initRes.result?.serverInfo?.name,
           serverVersion: initRes.result?.serverInfo?.version,
           toolNames: tools.map((t) => t.name),

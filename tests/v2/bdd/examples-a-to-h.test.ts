@@ -98,6 +98,7 @@ describe('ProofLab 2.0 End-to-End BDD / SBE Examples A through H', () => {
       const tools = await client.listTools();
       const names = tools.tools.map((t) => t.name).sort();
       expect(names).toEqual([
+        'compare_ab_urls',
         'compare_runs',
         'create_test_spec',
         'export_report',

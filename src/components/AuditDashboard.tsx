@@ -1,12 +1,14 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
 } from 'react';
 import '../styles/results.css';
 import '../styles/audits.css';
+import { AbUrlAuditPanel } from './AbUrlAuditPanel';
+import { AuditMcpSetup } from './AuditMcpSetup';
 import { PrecisionMetricValue } from './PrecisionMetricValue';
 import {
   SlidingSegmentedControl,
@@ -593,18 +595,6 @@ function isServedArtifactImageUrl(path: string | undefined): path is string {
   return path.startsWith('/api/prooflab/artifacts/') && !path.includes('..');
 }
 
-function readFileAsText(file: File): Promise<string> {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Failed to read selected file.'));
-    reader.readAsText(file);
-  });
-}
-
 function toBridgeArtifactUrl(
   rawPath: string | undefined,
   fallbackRunId?: string,
@@ -789,10 +779,15 @@ function ArtifactPreviewFrame({
   );
 }
 
+type AuditWorkbenchMode = 'urls' | 'mcp';
+
 /**
- * ProofLab 2.0 Engineering Audits Dashboard (/audits).
- * Epistemically isolated from Human A/B Experiments (Results / prooflab.sessions.v1):
- * reads strictly from the local bridge (/api/prooflab/audits) or user-imported v2 JSON files.
+ * ProofLab Site Audits Dashboard (/audits).
+ * Two user-friendly ways to A/B test websites without manual JSON files:
+ *   1. Paste Two URLs (Version A vs. Version B) for instant side-by-side auditing.
+ *   2. Connect ProofLab MCP to any AI coding assistant (9 supported agents) for
+ *      automatic real-browser Chromium + WCAG 2.2 AA audits while building.
+ * Epistemically isolated from Human A/B Experiments (Results / prooflab.sessions.v1).
  */
 export function AuditDashboard({
   onReturnOverview,
@@ -801,130 +796,67 @@ export function AuditDashboard({
   const [entries, setEntries] = useState<LoadedReportEntry[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [bridgeConnected, setBridgeConnected] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [workbenchMode, setWorkbenchMode] = useState<AuditWorkbenchMode>('urls');
   const [activeTab, setActiveTab] = useState<AuditTabId>('overview');
   const [bucketFilter, setBucketFilter] = useState<FindingBucketFilter>('all');
   const [severityFilter, setSeverityFilter] =
     useState<FindingSeverityFilter>('all');
 
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
 
-  useEffect(() => {
+  const refreshLocalBridge = useCallback(async (signal?: AbortSignal) => {
     if (typeof fetch !== 'function') {
       return;
     }
-
-    const controller = new AbortController();
-    let active = true;
-
-    async function probeLocalBridge() {
-      try {
-        const response = await fetch('/api/prooflab/audits', {
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        });
-        if (!active || !response.ok) {
-          return;
-        }
-        const contentType = response.headers.get('content-type') ?? '';
-        if (!contentType.toLowerCase().includes('application/json')) {
-          return;
-        }
-        const payload: unknown = await response.json();
-        if (!active) {
-          return;
-        }
-        setBridgeConnected(true);
-        const bridgeReports = extractBridgeReports(payload);
-        if (bridgeReports.length > 0) {
-          setEntries((prev) => {
-            const byId = new Map<string, LoadedReportEntry>();
-            for (const item of prev) {
-              byId.set(item.report.run.runId, item);
-            }
-            for (const report of bridgeReports) {
-              if (!byId.has(report.run.runId)) {
-                byId.set(report.run.runId, { report, source: 'bridge' });
-              }
-            }
-            const sorted = sortEntriesNewestFirst(Array.from(byId.values()));
-            setActiveRunId((currentId) =>
-              currentId && byId.has(currentId)
-                ? currentId
-                : sorted[0]?.report.run.runId ?? null,
-            );
-            return sorted;
-          });
-        }
-      } catch {
-        // Static preview or offline environment without local bridge: degrade silently.
+    try {
+      const response = await fetch('/api/prooflab/audits', {
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+      if (!response.ok) {
+        return;
       }
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.toLowerCase().includes('application/json')) {
+        return;
+      }
+      const payload: unknown = await response.json();
+      setBridgeConnected(true);
+      const bridgeReports = extractBridgeReports(payload);
+      if (bridgeReports.length > 0) {
+        setEntries((prev) => {
+          const byId = new Map<string, LoadedReportEntry>();
+          for (const item of prev) {
+            byId.set(item.report.run.runId, item);
+          }
+          for (const report of bridgeReports) {
+            byId.set(report.run.runId, { report, source: 'bridge' });
+          }
+          const sorted = sortEntriesNewestFirst(Array.from(byId.values()));
+          setActiveRunId((currentId) =>
+            currentId && byId.has(currentId)
+              ? currentId
+              : sorted[0]?.report.run.runId ?? null,
+          );
+          return sorted;
+        });
+      }
+    } catch {
+      // Public web or offline preview without local bridge: degrade silently.
     }
-
-    void probeLocalBridge();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
   }, []);
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) {
-      return;
-    }
-
-    setImportError(null);
-
-    let text: string;
-    try {
-      text = await readFileAsText(file);
-    } catch {
-      setImportError(`Unable to read "${file.name}". Please select a readable JSON file.`);
-      return;
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      setImportError(
-        `File "${file.name}" could not be parsed as valid JSON. Verify that it is an exported prooflab-audit-*.json report.`,
-      );
-      return;
-    }
-
-    const validation = validateExportedAuditReport(parsed);
-    if (!validation.ok) {
-      setImportError(validation.error);
-      return;
-    }
-
-    const importedReport = validation.report;
-    setEntries((prev) => {
-      const byId = new Map<string, LoadedReportEntry>();
-      for (const item of prev) {
-        byId.set(item.report.run.runId, item);
-      }
-      byId.set(importedReport.run.runId, {
-        report: importedReport,
-        source: 'file',
-        fileName: file.name,
-      });
-      return sortEntriesNewestFirst(Array.from(byId.values()));
-    });
-    setActiveRunId(importedReport.run.runId);
-    setActiveTab('overview');
-    setBucketFilter('all');
-    setSeverityFilter('all');
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshLocalBridge(controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [refreshLocalBridge]);
 
   const activeEntry = useMemo(() => {
     if (entries.length === 0) {
@@ -1079,6 +1011,24 @@ export function AuditDashboard({
     ];
   }, [activeReport, unifiedFindings.length]);
 
+  const workbenchOptions = useMemo<
+    readonly SegmentedOption<AuditWorkbenchMode>[]
+  >(
+    () => [
+      {
+        value: 'urls',
+        label: 'Paste Two URLs (A vs. B)',
+        panelId: 'pl-audit-workbench-urls',
+      },
+      {
+        value: 'mcp',
+        label: 'Connect AI Assistant (MCP)',
+        panelId: 'pl-audit-workbench-mcp',
+      },
+    ],
+    [],
+  );
+
   const runTransitionKey = activeReport?.run.runId ?? 'empty';
 
   return (
@@ -1087,25 +1037,23 @@ export function AuditDashboard({
       aria-labelledby="pl-audit-heading"
     >
       <div className="pl-audit-sheet">
-        {/* Hero Header + Epistemic Isolation + Import / Switcher Toolbar */}
+        {/* Hero Header + Two-Mode User-Friendly Workbench (Paste 2 URLs OR Connect MCP) */}
         <div className="pl-audit-band pl-audit-hero-band">
           <div className="pl-audit-eyebrow-row">
             <span className="pl-audit-index">
-              PROOFLAB 2.0 · AUTOMATED BROWSER EVIDENCE
+              PROOFLAB A/B SITE AUDITOR · MCP &amp; LIVE URLS
             </span>
             <div className="pl-audit-badge-row">
-              <span className="pl-badge pl-badge-mono pl-badge-accent">
-                isHumanUsabilityEvidence: false
-              </span>
               <span
                 className={`pl-badge ${
-                  bridgeConnected ? 'pl-badge-success' : ''
+                  bridgeConnected ? 'pl-badge-success' : 'pl-badge-accent'
                 }`}
               >
                 {bridgeConnected
-                  ? 'Connected to Local App'
-                  : 'Upload Report Mode'}
+                  ? 'Connected to Local Browser Engine'
+                  : 'Live URL & MCP Ready'}
               </span>
+              <span className="pl-badge">Separate From Human Tests</span>
             </div>
           </div>
 
@@ -1115,65 +1063,89 @@ export function AuditDashboard({
             tabIndex={-1}
             className="pl-audit-title"
           >
-            Automatic Website Checks
+            Compare Any Two Websites
           </h1>
           <p className="pl-audit-lead">
-            Test your own website in a real browser to spot broken user flows,
-            accessibility issues, mobile layout bugs, slow pages, and before/after
-            improvements — works with 9 coding assistants or your terminal.
+            Paste two links for Version A and Version B to audit them side by
+            side right now — or connect ProofLab MCP to your AI coding assistant
+            so it tests every page automatically while you build.
           </p>
+
+          <div className="pl-workbench-bar">
+            <SlidingSegmentedControl
+              options={workbenchOptions}
+              value={workbenchMode}
+              onChange={setWorkbenchMode}
+              ariaLabel="Choose how to audit your websites"
+              mode="tabs"
+              variant="pill"
+              className="pl-workbench-tabs"
+              idPrefix="pl-workbench"
+            />
+          </div>
+
+          {workbenchMode === 'urls' ? (
+            <div
+              id="pl-audit-workbench-urls"
+              role="tabpanel"
+              aria-labelledby="pl-workbench-tab-urls"
+              className="pl-workbench-panel"
+            >
+              <AbUrlAuditPanel
+                bridgeConnected={bridgeConnected}
+                onSwitchToMcp={() => setWorkbenchMode('mcp')}
+                onAuditComplete={() => {
+                  if (bridgeConnected) {
+                    void refreshLocalBridge();
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <div
+              id="pl-audit-workbench-mcp"
+              role="tabpanel"
+              aria-labelledby="pl-workbench-tab-mcp"
+              className="pl-workbench-panel"
+            >
+              <AuditMcpSetup />
+            </div>
+          )}
 
           <aside
             className="pl-audit-epistemic-notice"
-            aria-label="Automated checks separation notice"
+            aria-label="Automated checks honesty note"
           >
             <div className="pl-audit-epistemic-header">
               <span className="pl-audit-epistemic-tag">
-                AUTOMATED CHECKS · SEPARATE FROM HUMAN TESTS
+                HONEST AUTOMATED EVIDENCE · ZERO FAKE GRADES
               </span>
             </div>
             <p className="pl-audit-epistemic-copy">
-              Automatic browser checks catch real bugs on your website, but they
-              do not replace real people (
-              <code className="pl-audit-code-inline">
-                isHumanUsabilityEvidence: false
-              </code>
-              ) and stay strictly separate from human test results in{' '}
+              Automated checks spot real accessibility, mobile, clarity, and
+              speed issues, but they never replace real people and stay
+              strictly separate from human test results in{' '}
               <strong>Results</strong>. ProofLab never makes up fake combined
               letter grades — every check is shown clearly on its own.
             </p>
           </aside>
 
-          <div className="pl-audit-toolbar">
-            <div className="pl-audit-toolbar-group">
-              <input
-                ref={fileInputRef}
-                id="pl-audit-json-input"
-                type="file"
-                accept="application/json,.json"
-                aria-label="Import ProofLab 2.0 audit report JSON"
-                className="pl-audit-file-input"
-                onChange={(e) => {
-                  void handleFileChange(e);
-                }}
-              />
-              <button
-                type="button"
-                className="pl-btn pl-btn-primary"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {activeReport ? 'Upload Another Report (JSON)' : 'Upload Audit Report (JSON)'}
-              </button>
-              {activeEntry && (
-                <span className="pl-badge pl-badge-mono">
-                  {activeEntry.source === 'bridge'
-                    ? 'Source: /api/prooflab/audits'
-                    : `Imported: ${activeEntry.fileName ?? 'Local JSON'}`}
+          {entries.length > 0 && (
+            <div className="pl-audit-toolbar">
+              <div className="pl-audit-toolbar-group">
+                <span className="pl-badge pl-badge-success">
+                  {entries.length} Local MCP{' '}
+                  {entries.length === 1 ? 'Run' : 'Runs'} Loaded Automatically
                 </span>
-              )}
-            </div>
+                <button
+                  type="button"
+                  className="pl-btn pl-btn-secondary"
+                  onClick={() => void refreshLocalBridge()}
+                >
+                  Refresh Runs
+                </button>
+              </div>
 
-            {entries.length > 0 && (
               <div className="pl-audit-run-selector">
                 <label
                   htmlFor="pl-audit-run-select"
@@ -1202,124 +1174,9 @@ export function AuditDashboard({
                   ))}
                 </select>
               </div>
-            )}
-          </div>
-
-          {importError && (
-            <div role="alert" className="pl-audit-alert">
-              <p className="pl-audit-alert-text">{importError}</p>
-              <button
-                type="button"
-                className="pl-btn pl-btn-secondary"
-                onClick={() => setImportError(null)}
-              >
-                Dismiss
-              </button>
             </div>
           )}
         </div>
-
-        {/* Honest Empty State when no reports loaded */}
-        {!activeReport && (
-          <div className="pl-audit-band">
-            <h2 className="pl-audit-section-title">
-              No website checks loaded yet
-            </h2>
-            <p className="pl-audit-section-subtext">
-              Run ProofLab on any local website, or upload an exported{' '}
-              <code className="pl-audit-code-inline">prooflab-audit-*.json</code>{' '}
-              report file to inspect issues, screenshots, and before/after
-              comparisons right here.
-            </p>
-
-            <div
-              className="pl-audit-kpi-strip"
-              aria-label="Empty check summary"
-            >
-              <div className="pl-audit-kpi-cell">
-                <span className="pl-audit-kpi-label">User Flow Checks</span>
-                <span className="pl-audit-kpi-value">
-                  <PrecisionMetricValue value="—" />
-                </span>
-                <span className="pl-audit-kpi-detail">
-                  No flows checked yet
-                </span>
-              </div>
-              <div className="pl-audit-kpi-cell">
-                <span className="pl-audit-kpi-label">
-                  Accessibility Issues
-                </span>
-                <span className="pl-audit-kpi-value">
-                  <PrecisionMetricValue value="—" />
-                </span>
-                <span className="pl-audit-kpi-detail">
-                  Contrast, labels &amp; keyboard checks
-                </span>
-              </div>
-              <div className="pl-audit-kpi-cell">
-                <span className="pl-audit-kpi-label">
-                  Layout &amp; Mobile Checks
-                </span>
-                <span className="pl-audit-kpi-value">
-                  <PrecisionMetricValue value="—" />
-                </span>
-                <span className="pl-audit-kpi-detail">
-                  Overflow, tap targets &amp; focus rings
-                </span>
-              </div>
-              <div className="pl-audit-kpi-cell">
-                <span className="pl-audit-kpi-label">Pages Checked</span>
-                <span className="pl-audit-kpi-value">
-                  <PrecisionMetricValue value="—" />
-                </span>
-                <span className="pl-audit-kpi-detail">
-                  No fake scores — real checks only
-                </span>
-              </div>
-            </div>
-
-            <div className="pl-audit-empty-steps">
-              <div className="pl-audit-empty-step">
-                <span className="pl-audit-step-num">STEP 01 · CHECK</span>
-                <h3 className="pl-audit-step-title">Run a Check on Your Site</h3>
-                <p className="pl-audit-step-body">
-                  Run one terminal command against your local app, or connect
-                  ProofLab to Codex, Claude Code, Antigravity, OpenCode, Cursor,
-                  VS Code Copilot, Windsurf, Gemini CLI, or Cline.
-                </p>
-                <pre className="pl-audit-command-block">
-                  <code>prooflab audit --url http://127.0.0.1:5173</code>
-                </pre>
-              </div>
-
-              <div className="pl-audit-empty-step">
-                <span className="pl-audit-step-num">STEP 02 · VIEW</span>
-                <h3 className="pl-audit-step-title">
-                  Open Dashboard or Upload JSON
-                </h3>
-                <p className="pl-audit-step-body">
-                  Launch the local dashboard to view reports and screenshots
-                  automatically, or click Upload Audit Report above.
-                </p>
-                <pre className="pl-audit-command-block">
-                  <code>prooflab dashboard</code>
-                </pre>
-              </div>
-
-              <div className="pl-audit-empty-step">
-                <span className="pl-audit-step-num">STEP 03 · VERIFY</span>
-                <h3 className="pl-audit-step-title">Fix &amp; Compare Before vs. After</h3>
-                <p className="pl-audit-step-body">
-                  After approving and applying fixes, re-run ProofLab to verify
-                  resolved issues, speed changes, and before/after screenshots.
-                </p>
-                <pre className="pl-audit-command-block">
-                  <code>prooflab compare --baseline &lt;before&gt; --candidate &lt;after&gt;</code>
-                </pre>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Loaded Audit Report View */}
         {activeReport && (

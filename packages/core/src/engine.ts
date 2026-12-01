@@ -84,6 +84,31 @@ export interface GetFindingsOutput {
   findings: UnifiedFinding[];
 }
 
+export interface CompareAbUrlsInput {
+  projectRoot: string;
+  urlA: string;
+  urlB: string;
+  labelA?: string;
+  labelB?: string;
+  userGoal?: string;
+  includeLighthouse?: boolean;
+  maxRunDurationMs?: number;
+  userConfigPath?: string;
+}
+
+export interface CompareAbUrlsOutput {
+  specId: string;
+  labelA: string;
+  labelB: string;
+  urlA: string;
+  urlB: string;
+  runA: AuditRunResult;
+  runB: AuditRunResult;
+  findingsA: UnifiedFinding[];
+  findingsB: UnifiedFinding[];
+  comparison: RunComparison;
+}
+
 export class ProofLabEngine {
   readonly adapters = new AdapterRegistry();
 
@@ -335,5 +360,133 @@ export class ProofLabEngine {
 
   async listRuns(projectRoot: string): Promise<AuditRunResult[]> {
     return listAuditRuns(projectRoot);
+  }
+
+  /**
+   * Compares two live website URLs (Version A vs. Version B) side-by-side under
+   * one shared deterministic audit spec (desktop + mobile, WCAG 2.2 AA Axe,
+   * responsive & UX heuristics, and lab Web Vitals).
+   */
+  async compareAbUrls(
+    input: CompareAbUrlsInput,
+  ): Promise<CompareAbUrlsOutput> {
+    const resolvedRoot = path.resolve(input.projectRoot);
+    const parseSafeHttpUrl = (raw: string, fieldName: string): URL => {
+      let parsed: URL;
+      try {
+        parsed = new URL(raw.trim());
+      } catch {
+        throw new ProofLabError(
+          'INVALID_INPUT',
+          `${fieldName} must be a valid http:// or https:// URL.`,
+          { hint: 'Include https:// or http:// (for example, https://example.com or http://127.0.0.1:3000).' },
+        );
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new ProofLabError(
+          'INVALID_INPUT',
+          `${fieldName} must use http:// or https://.`,
+        );
+      }
+      if (parsed.username || parsed.password) {
+        throw new ProofLabError(
+          'TARGET_BLOCKED_BY_POLICY',
+          `${fieldName} must not contain embedded credentials.`,
+        );
+      }
+      return parsed;
+    };
+
+    const parsedA = parseSafeHttpUrl(input.urlA, 'urlA');
+    const parsedB = parseSafeHttpUrl(input.urlB, 'urlB');
+    const routeA = `${parsedA.pathname || '/'}${parsedA.search || ''}`;
+    const routeB = `${parsedB.pathname || '/'}${parsedB.search || ''}`;
+
+    const labelA = (input.labelA?.trim() || 'Version A').slice(0, 60);
+    const labelB = (input.labelB?.trim() || 'Version B').slice(0, 60);
+    const goalText =
+      input.userGoal?.trim() ||
+      `Compare ${labelA} and ${labelB} for usability, accessibility, and mobile layout clarity`;
+
+    const abSlug = crypto
+      .createHash('sha256')
+      .update(`${parsedA.toString()}::${parsedB.toString()}::${goalText}`)
+      .digest('hex')
+      .slice(0, 10);
+    const sharedSpecId = `ab-compare-${abSlug}`;
+
+    const abViewports = [
+      { name: 'desktop-1440', width: 1440, height: 900, isMobile: false },
+      { name: 'mobile-375', width: 375, height: 812, isMobile: true },
+    ];
+
+    const runA = await this.runUxAudit({
+      projectRoot: resolvedRoot,
+      targetUrl: parsedA.origin,
+      allowedOrigins: [parsedA.origin],
+      includeLighthouse: input.includeLighthouse ?? false,
+      maxRunDurationMs: input.maxRunDurationMs ?? 45_000,
+      userConfigPath: input.userConfigPath,
+      inlineSpec: {
+        specId: sharedSpecId,
+        title: `A/B Comparison — ${labelA} vs. ${labelB}`,
+        targetUrl: parsedA.origin,
+        userGoals: [goalText],
+        routes: [routeA],
+        viewports: abViewports,
+        checks: {
+          accessibility: true,
+          responsive: true,
+          keyboard: true,
+          reducedMotion: true,
+          performance: true,
+          includeLighthouse: input.includeLighthouse ?? false,
+          screenshots: true,
+        },
+      },
+    });
+
+    const runB = await this.runUxAudit({
+      projectRoot: resolvedRoot,
+      targetUrl: parsedB.origin,
+      allowedOrigins: [parsedB.origin],
+      includeLighthouse: input.includeLighthouse ?? false,
+      maxRunDurationMs: input.maxRunDurationMs ?? 45_000,
+      userConfigPath: input.userConfigPath,
+      inlineSpec: {
+        specId: sharedSpecId,
+        title: `A/B Comparison — ${labelA} vs. ${labelB}`,
+        targetUrl: parsedB.origin,
+        userGoals: [goalText],
+        routes: [routeB],
+        viewports: abViewports,
+        checks: {
+          accessibility: true,
+          responsive: true,
+          keyboard: true,
+          reducedMotion: true,
+          performance: true,
+          includeLighthouse: input.includeLighthouse ?? false,
+          screenshots: true,
+        },
+      },
+    });
+
+    const comparison = compareRuns(runA, runB);
+    const findingsA = extractUnifiedFindings(runA);
+    const findingsB = extractUnifiedFindings(runB);
+
+    return {
+      specId: sharedSpecId,
+      labelA,
+      labelB,
+      urlA: sanitizeUrlForReport(parsedA.toString()),
+      urlB: sanitizeUrlForReport(parsedB.toString()),
+      runA,
+      runB,
+      findingsA,
+      findingsB,
+      comparison,
+    };
   }
 }

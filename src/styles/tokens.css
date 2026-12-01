@@ -1,67 +1,67 @@
-/* Hallmark · mode: redesign · genre: editorial · scope: app · surface: paper */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · Heavenly Swiss porcelain canvas, asymmetric 12-col architecture, restrained luminous topography */
-/* Hallmark · waive 23 · ultramarine reserved strictly for primary experimental action, focus, and telemetry signal */
+/* Hallmark · mode: redesign · genre: editorial · scope: app · surface: amoled-obsidian */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · True AMOLED #000000 Swiss Editorial canvas, crisp WCAG AAA high-contrast ceramic white + clear sky cobalt, zero creepy glow */
+/* Hallmark · waive 23 · sky cobalt accent reserved strictly for primary action, focus, and telemetry signal */
 
 :root {
-  color-scheme: light;
-  /* Heavenly Swiss Daylight Palette (porcelain paper, warm cloud, obsidian ink, International Ultramarine) */
-  --pl-canvas: #FAF9F6;
-  --pl-surface: #FFFFFF;
-  --pl-surface-cloud: #F3F1EA;
-  --pl-surface-recessed: #EAE7DD;
-  --pl-header-glass: rgba(250, 249, 246, 0.92);
-  --pl-ink: #101218;
-  --pl-ink-secondary: #434956;
-  --pl-ink-muted: #5C6472;
-  --pl-ink-on-accent: #FFFFFF;
-  --pl-ink-on-dark: #FAF9F6;
-  --pl-rule: #DDDAD0;
-  --pl-rule-subtle: #EAE7DE;
-  --pl-rule-strong: #101218;
-  --pl-backdrop: rgba(16, 18, 24, 0.64);
-  --pl-shadow-subtle: rgba(16, 18, 24, 0.08);
-  --pl-shadow-elevated: rgba(16, 18, 24, 0.14);
-  --pl-selection-bg: #FBF5D6;
+  color-scheme: dark;
+  /* Swiss AMOLED High-Contrast Palette (true #000000 OLED canvas, architectural obsidian sheets, ceramic white ink, friendly clear sky cobalt) */
+  --pl-canvas: #000000;
+  --pl-surface: #0A0B0F;
+  --pl-surface-cloud: #11131A;
+  --pl-surface-recessed: #171A23;
+  --pl-header-glass: rgba(0, 0, 0, 0.92);
+  --pl-ink: #FAFAFA;
+  --pl-ink-secondary: #D6DBE4;
+  --pl-ink-muted: #A9B2C3;
+  --pl-ink-on-accent: #000000;
+  --pl-ink-on-dark: #000000;
+  --pl-rule: #2A2F3D;
+  --pl-rule-subtle: #1D212C;
+  --pl-rule-strong: #E4E8F0;
+  --pl-backdrop: rgba(0, 0, 0, 0.82);
+  --pl-shadow-subtle: rgba(0, 0, 0, 0.35);
+  --pl-shadow-elevated: rgba(0, 0, 0, 0.55);
+  --pl-selection-bg: #1D3B6E;
 
-  /* Functional Signal & Precision Highlight Colors */
-  --pl-accent: #143CE6;
-  --pl-accent-hover: #0E2EC0;
-  --pl-accent-tint: #EEF1FD;
-  --pl-sunlight: #F4D54A;
-  --pl-sunlight-wash: #FBF5D6;
-  --pl-signal-success: #0F6A47;
-  --pl-signal-success-bg: #ECFDF5;
-  --pl-signal-error: #B42318;
-  --pl-signal-error-hover: #911B13;
-  --pl-signal-error-bg: #FEF2F2;
-  --pl-signal-warning: #8A4B08;
-  --pl-signal-warning-bg: #FFFBEB;
-  --pl-signal-neutral-track: #E5E2D8;
-  --pl-signal-noise-band: rgba(20, 60, 230, 0.08);
-  --pl-signal-noise-rule: rgba(20, 60, 230, 0.38);
-  --pl-seg-track-bg: #F1EFE8;
-  --pl-seg-hover-bg: rgba(16, 18, 24, 0.045);
-  --pl-seg-fade-edge: rgba(250, 249, 246, 0.96);
+  /* Functional Signal & Precision Highlight Colors (WCAG AAA calibrated on #000000 & #0A0B0F) */
+  --pl-accent: #60A5FA;
+  --pl-accent-hover: #85BCFF;
+  --pl-accent-tint: #0B192E;
+  --pl-sunlight: #F7D459;
+  --pl-sunlight-wash: #1E1807;
+  --pl-signal-success: #4ADE80;
+  --pl-signal-success-bg: #072013;
+  --pl-signal-error: #FF6B6B;
+  --pl-signal-error-hover: #FF8A8A;
+  --pl-signal-error-bg: #260B0E;
+  --pl-signal-warning: #F7C948;
+  --pl-signal-warning-bg: #211805;
+  --pl-signal-neutral-track: #232734;
+  --pl-signal-noise-band: rgba(96, 165, 250, 0.14);
+  --pl-signal-noise-rule: rgba(96, 165, 250, 0.52);
+  --pl-seg-track-bg: #141720;
+  --pl-seg-hover-bg: rgba(255, 255, 255, 0.08);
+  --pl-seg-fade-edge: rgba(10, 11, 15, 0.96);
 
-  /* Hero Luminous Topography Field Tokens (delicate architectural paper contours) */
-  --pl-topo-stroke-major: rgba(16, 18, 24, 0.105);
-  --pl-topo-stroke-minor: rgba(16, 18, 24, 0.05);
-  --pl-topo-stroke-accent: rgba(20, 60, 230, 0.19);
-  --pl-topo-glow-core: rgba(20, 60, 230, 0.075);
-  --pl-topo-glow-warm: rgba(244, 213, 74, 0.15);
-  --pl-topo-surface-veil: rgba(255, 255, 255, 0.88);
+  /* Hero Luminous Topography Field Tokens (subtle silver-point drafting lines on matte black — calm, architectural, never creepy) */
+  --pl-topo-stroke-major: rgba(255, 255, 255, 0.11);
+  --pl-topo-stroke-minor: rgba(255, 255, 255, 0.048);
+  --pl-topo-stroke-accent: rgba(96, 165, 250, 0.24);
+  --pl-topo-glow-core: rgba(96, 165, 250, 0.065);
+  --pl-topo-glow-warm: rgba(247, 212, 89, 0.05);
+  --pl-topo-surface-veil: rgba(10, 11, 15, 0.92);
 
-  /* Interactive Preview Comparator Tokens (abstract aesthetic vs utility archetypes) */
-  --pl-preview-dark-bg: #0D1017;
-  --pl-preview-dark-surface: #161A24;
-  --pl-preview-dark-border: #2B3142;
-  --pl-preview-dark-ink: #F5F2EB;
-  --pl-preview-dark-muted: #A9B2C3;
-  --pl-preview-dark-gold: #D9B773;
-  --pl-preview-dark-gold-wash: rgba(217, 183, 115, 0.16);
-  --pl-preview-dark-glow: rgba(217, 183, 115, 0.12);
-  --pl-preview-badge-bg: rgba(16, 18, 24, 0.88);
-  --pl-preview-light-badge-bg: rgba(255, 255, 255, 0.94);
+  /* Interactive Preview Comparator Tokens (flashy ornate card vs. clean structured high-contrast layout) */
+  --pl-preview-dark-bg: #14111A;
+  --pl-preview-dark-surface: #1F1B29;
+  --pl-preview-dark-border: #3B344D;
+  --pl-preview-dark-ink: #F8F5EE;
+  --pl-preview-dark-muted: #C0B8CF;
+  --pl-preview-dark-gold: #E6C77E;
+  --pl-preview-dark-gold-wash: rgba(230, 199, 126, 0.16);
+  --pl-preview-dark-glow: rgba(230, 199, 126, 0.11);
+  --pl-preview-badge-bg: rgba(12, 10, 16, 0.92);
+  --pl-preview-light-badge-bg: rgba(10, 11, 15, 0.94);
 
   /* Self-Hosted Typography */
   --pl-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;

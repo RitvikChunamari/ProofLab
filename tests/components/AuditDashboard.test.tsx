@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   AuditDashboard,
@@ -304,7 +304,67 @@ function buildFixtureReport(
   };
 }
 
-describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
+function buildSampleAbResponse() {
+  return {
+    schemaVersion: '2.0' as const,
+    auditMode: 'edge-html' as const,
+    auditModeLabel: 'Live Page Audit (HTML, Accessibility & Speed)',
+    comparedAtIso: '2026-11-30T17:30:00.000Z',
+    userGoal: 'Understand the offer and click the main button',
+    verdict: 'B_FEWER_ISSUES' as const,
+    verdictHeadline: 'Version B has fewer issues (0 vs. 2)',
+    verdictSummary:
+      'Version B passed all automated clarity and accessibility checks while Version A had 2 issues.',
+    epistemicNote:
+      'Automated checks spot real issues but never replace real human usability testing.',
+    siteA: {
+      label: 'Version A',
+      url: 'https://version-a.example.com/',
+      statusCode: 200,
+      responseMs: 240,
+      pageBytes: 48200,
+      accessibilityIssueCount: 1,
+      uxIssueCount: 1,
+      totalIssueCount: 2,
+      highlights: ['HTTP 200 OK', '1 accessibility issue', '1 clarity issue'],
+      findings: [
+        {
+          id: 'a-1',
+          severity: 'serious' as const,
+          category: 'accessibility' as const,
+          title: '2 images are missing alt descriptions',
+          whyItMatters:
+            'Visitors using screen readers or slow connections cannot tell what those images show.',
+          howToFix: 'Add concise alt="..." text to every meaningful <img> tag.',
+          detail: '2 of 3 images',
+        },
+        {
+          id: 'a-2',
+          severity: 'moderate' as const,
+          category: 'clarity' as const,
+          title: 'Vague button or link labels ("Click here")',
+          whyItMatters:
+            'Generic labels force visitors to guess what will happen before clicking.',
+          howToFix: 'Name each button after the exact action it performs.',
+        },
+      ],
+    },
+    siteB: {
+      label: 'Version B',
+      url: 'https://version-b.example.com/',
+      statusCode: 200,
+      responseMs: 115,
+      pageBytes: 18400,
+      accessibilityIssueCount: 0,
+      uxIssueCount: 0,
+      totalIssueCount: 0,
+      highlights: ['HTTP 200 OK', '0 accessibility issues', 'Mobile viewport configured'],
+      findings: [],
+    },
+  };
+}
+
+describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState({}, '', '/');
@@ -314,7 +374,7 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders honest empty state with zero fabricated numbers, clear epistemic isolation, and silent bridge degradation', async () => {
+  it('renders user-friendly Paste Two URLs workbench by default with zero JSON upload wall and clear epistemic isolation', async () => {
     const consoleErrorSpy = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
@@ -329,139 +389,113 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { level: 1, name: /Automatic Website Checks/i }),
+        screen.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
       ).toBeInTheDocument();
     });
 
+    expect(screen.getByLabelText(/Version A URL/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Version B URL/i)).toBeInTheDocument();
     expect(
-      screen.getAllByText(/isHumanUsabilityEvidence:\s*false/i).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('button', { name: /Compare Version A vs\. B/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Upload Audit Report \(JSON\)/i)).not.toBeInTheDocument();
     expect(
       screen.getByText(/separate from human test results/i),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/prooflab audit --url http:\/\/127\.0\.0\.1:5173/i),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText(/UX Score/i)).not.toBeInTheDocument();
     expect(window.localStorage.getItem(PROOFLAB_STORAGE_KEY)).toBeNull();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it('imports a valid v2 ExportedAuditReport JSON, renders all sections accurately, and switches tabs via SlidingSegmentedControl', async () => {
+  it('validates empty URLs, runs a live two-URL A/B audit via POST /api/prooflab/audit-ab, and filters findings cleanly', async () => {
+    const user = userEvent.setup();
+    const abPayload = buildSampleAbResponse();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/prooflab/audit-ab')) {
+        return new Response(JSON.stringify(abPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error('offline');
+    });
+
+    render(<AuditDashboard />);
+
+    // Submitting empty form shows friendly plain-English alert
+    await user.click(
+      screen.getByRole('button', { name: /Compare Version A vs\. B/i }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /paste both website links/i,
+    );
+
+    // Fill via Try Example Links and submit
+    await user.click(screen.getByRole('button', { name: /Try Example Links/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Compare Version A vs\. B/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ab-url-results')).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByRole('heading', {
+        name: /Version B has fewer issues \(0 vs\. 2\)/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('ab-site-card-A')).toHaveTextContent(
+      'https://version-a.example.com/',
+    );
+    expect(screen.getByTestId('ab-site-card-B')).toHaveTextContent(
+      'https://version-b.example.com/',
+    );
+    expect(
+      screen.getByText(/2 images are missing alt descriptions/i),
+    ).toBeInTheDocument();
+
+    // Filter to Version B only -> shows clean 0-issue state
+    await user.click(screen.getByRole('button', { name: /Version B \(0\)/i }));
+    expect(
+      screen.getByText(/0 automated issues detected for this view/i),
+    ).toBeInTheDocument();
+  });
+
+  it('lets users switch to Connect AI Assistant (MCP) and pick any of the 9 AI tools for 1-click setup', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
     render(<AuditDashboard />);
 
-    const fixture = buildFixtureReport();
-    const fileInput = screen.getByLabelText(
-      /Import ProofLab 2\.0 audit report JSON/i,
-    ) as HTMLInputElement;
-    const jsonFile = new File(
-      [JSON.stringify(fixture)],
-      'prooflab-audit-meridian.json',
-      { type: 'application/json' },
-    );
-
-    fireEvent.change(fileInput, { target: { files: [jsonFile] } });
-
-    // Project Header & Summary KPIs (Overview tab)
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { level: 2, name: /Meridian Storefront/i }),
-      ).toBeInTheDocument();
-    });
-    expect(screen.getByText('Next.js')).toBeInTheDocument();
-    expect(screen.getByText('http://127.0.0.1:3000')).toBeInTheDocument();
-    expect(screen.getAllByText(/3 secrets redacted/i).length).toBeGreaterThan(0);
-    expect(screen.getByText('1/2 passed')).toBeInTheDocument();
-    expect(screen.getAllByText('IMPROVED').length).toBeGreaterThan(0);
-
-    // Switch to Tasks tab via SlidingSegmentedControl
-    const tablist = screen.getByRole('tablist', {
-      name: /Audit evidence sections/i,
-    });
-    await user.click(within(tablist).getByRole('tab', { name: /Tasks/i }));
-    expect(
-      screen.getByText(/Complete primary plan selection/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Submit mobile checkout form/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Submit button obscured by sticky footer banner/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/POST \/api\/checkout -> 500 Internal Server Error/i),
-    ).toBeInTheDocument();
-
-    // Switch to Accessibility & Heuristic Findings tab
     await user.click(
-      within(tablist).getByRole('tab', { name: /Accessibility/i }),
+      screen.getByRole('tab', { name: /Connect AI Assistant \(MCP\)/i }),
     );
+
     expect(
-      screen.getByText(/Low text contrast on pricing footnote/i),
+      screen.getByRole('heading', {
+        level: 2,
+        name: /Connect ProofLab MCP to Your AI Builder/i,
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Darken \.pricing-footnote ink token/i),
-    ).toBeInTheDocument();
+      screen.getAllByText(/compare_ab_urls/i).length,
+    ).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: 'Cursor' }));
     expect(
-      screen.getByText(/Compact mobile icon button below 44px touch target/i),
+      screen.getByText(/npx prooflab init-agent cursor --install-skill --install-rules --write/i),
     ).toBeInTheDocument();
 
-    // Filter findings to Serious only
-    await user.selectOptions(
-      screen.getByLabelText(/Filter by severity/i),
-      'serious',
-    );
+    await user.click(screen.getByRole('button', { name: 'Claude Code' }));
     expect(
-      screen.getByText(/Low text contrast on pricing footnote/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Compact mobile icon button below 44px touch target/i),
-    ).not.toBeInTheDocument();
-
-    // Switch to Performance tab
-    await user.click(within(tablist).getByRole('tab', { name: /Performance/i }));
-    expect(
-      screen.getByText(/Local Lab Telemetry Only/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText('1180 ms')).toBeInTheDocument();
-    expect(screen.getByText('0.024')).toBeInTheDocument();
-    expect(screen.getByText('2450 ms')).toBeInTheDocument();
-    expect(screen.getByText(/Lighthouse Lab Scores/i)).toBeInTheDocument();
-    expect(screen.getByText('92')).toBeInTheDocument();
-
-    // Switch to Compare tab
-    await user.click(within(tablist).getByRole('tab', { name: /Compare/i }));
-    expect(
-      screen.getByText(/run-20261128-baseline\s*->\s*run-20261129-candidate/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/1 critical accessibility violation resolved/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Missing form label on email input/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/within noise floor/i)).toBeInTheDocument();
-
-    // Served artifact URLs render <img> while offline local paths display verified path text
-    const servedBeforeImg = screen.getByRole('img', {
-      name: /Before screenshot: Pricing Hero & Comparison Grid/i,
-    });
-    expect(servedBeforeImg).toHaveAttribute(
-      'src',
-      '/api/prooflab/artifacts/run-20261128-baseline/pricing-desktop.png',
-    );
-    expect(
-      screen.getByText(
-        '.prooflab/artifacts/run-20261128-baseline/checkout-mobile.png',
-      ),
+      screen.getByText(/npx prooflab init-agent claude --install-skill --install-rules --write/i),
     ).toBeInTheDocument();
   });
 
-  it('loads multiple reports from local bridge GET /api/prooflab/audits and allows switching runs', async () => {
+  it('auto-loads local MCP runs from GET /api/prooflab/audits, renders all 5 evidence tabs, filters findings, and switches runs without JSON upload', async () => {
     const user = userEvent.setup();
     const first = buildFixtureReport();
     const second = buildFixtureReport({
@@ -492,9 +526,12 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
         screen.getByRole('heading', { level: 2, name: /Atlas Analytics App/i }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText(/Connected to Local App/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Connected to Local Browser Engine/i),
+    ).toBeInTheDocument();
     expect(screen.getByText('React')).toBeInTheDocument();
 
+    // Switch active run to Meridian Storefront
     await user.selectOptions(
       screen.getByLabelText(/Active Audit Run/i),
       'run-20261129-candidate',
@@ -502,43 +539,50 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: /Meridian Storefront/i }),
     ).toBeInTheDocument();
-  });
+    expect(screen.getByText('Next.js')).toBeInTheDocument();
+    expect(screen.getByText('1/2 passed')).toBeInTheDocument();
 
-  it('rejects malformed JSON and incompatible v1 human session exports with clear accessible error alerts', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-
-    render(<AuditDashboard />);
-
-    const fileInput = screen.getByLabelText(
-      /Import ProofLab 2\.0 audit report JSON/i,
-    ) as HTMLInputElement;
-
-    const brokenFile = new File(['{broken json'], 'broken.json', {
-      type: 'application/json',
+    // Switch through evidence tabs (Tasks, Accessibility, Performance, Compare)
+    const tablist = screen.getByRole('tablist', {
+      name: /Audit evidence sections/i,
     });
-    fireEvent.change(fileInput, { target: { files: [brokenFile] } });
+    await user.click(within(tablist).getByRole('tab', { name: /Tasks/i }));
+    expect(
+      screen.getByText(/Submit button obscured by sticky footer banner/i),
+    ).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        /could not be parsed as valid JSON/i,
-      );
-    });
-
-    const v1File = new File(
-      [JSON.stringify({ schemaVersion: 1, sessions: [] })],
-      'prooflab-results-v1.json',
-      { type: 'application/json' },
+    await user.click(
+      within(tablist).getByRole('tab', { name: /Accessibility/i }),
     );
-    fireEvent.change(fileInput, { target: { files: [v1File] } });
+    expect(
+      screen.getByText(/Low text contrast on pricing footnote/i),
+    ).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText(/Filter by severity/i),
+      'serious',
+    );
+    expect(
+      screen.queryByText(/Compact mobile icon button below 44px touch target/i),
+    ).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        /human A\/B experiment export|schemaVersion: "2\.0"/i,
-      );
+    await user.click(within(tablist).getByRole('tab', { name: /Performance/i }));
+    expect(screen.getByText('1180 ms')).toBeInTheDocument();
+    expect(screen.getByText(/Lighthouse Lab Scores/i)).toBeInTheDocument();
+
+    await user.click(within(tablist).getByRole('tab', { name: /Compare/i }));
+    expect(
+      screen.getByText(/Missing form label on email input/i),
+    ).toBeInTheDocument();
+    const servedBeforeImg = screen.getByRole('img', {
+      name: /Before screenshot: Pricing Hero & Comparison Grid/i,
     });
+    expect(servedBeforeImg).toHaveAttribute(
+      'src',
+      '/api/prooflab/artifacts/run-20261128-baseline/pricing-desktop.png',
+    );
   });
 
-  it('navigates via LabHeader Audits button to /audits, disables Audits during timed trials, and preserves prooflab.sessions.v1', async () => {
+  it('navigates via LabHeader Site Audits button to /audits, disables Site Audits during timed trials, and preserves prooflab.sessions.v1', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
@@ -556,28 +600,8 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
     expect(window.location.pathname).toBe('/audits');
     expect(auditsNavBtn).toHaveAttribute('aria-current', 'page');
     expect(
-      screen.getByRole('heading', { level: 1, name: /Automatic Website Checks/i }),
+      screen.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
     ).toBeInTheDocument();
-
-    // Import an audit JSON inside /audits and verify prooflab.sessions.v1 stays completely untouched
-    const fixture = buildFixtureReport();
-    const fileInput = screen.getByLabelText(
-      /Import ProofLab 2\.0 audit report JSON/i,
-    ) as HTMLInputElement;
-    fireEvent.change(fileInput, {
-      target: {
-        files: [
-          new File([JSON.stringify(fixture)], 'prooflab-audit-meridian.json', {
-            type: 'application/json',
-          }),
-        ],
-      },
-    });
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { level: 2, name: /Meridian Storefront/i }),
-      ).toBeInTheDocument();
-    });
     expect(window.localStorage.getItem(PROOFLAB_STORAGE_KEY)).toBe(
       sentinelPayload,
     );
@@ -593,15 +617,6 @@ describe('AuditDashboard (ProofLab 2.0 Engineering Audits)', () => {
         name: /Pretty isn't always easy to use\. ProofLab — See if a website actually works for real people/i,
       }),
     ).toBeInTheDocument();
-
-    // Navigate to Results cleanly without mutating prooflab.sessions.v1
-    await user.click(
-      within(banner).getByRole('button', { name: /Results \(0\)/i }),
-    );
-    expect(window.location.pathname).toBe('/results');
-    expect(window.localStorage.getItem(PROOFLAB_STORAGE_KEY)).toBe(
-      sentinelPayload,
-    );
 
     // Start a timed human trial and verify Site Audits button is disabled during active running stage
     await user.click(

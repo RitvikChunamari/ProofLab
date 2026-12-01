@@ -902,6 +902,376 @@
 }
 
 /* ==========================================================================
+   User-Friendly Workbench: Paste Two URLs (A/B) + 1-Click MCP Assistant Setup
+   ========================================================================== */
+.pl-workbench-bar {
+  margin-top: var(--pl-space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-3);
+}
+
+.pl-workbench-tabs {
+  max-width: 100%;
+}
+
+.pl-workbench-panel {
+  margin-top: var(--pl-space-5);
+  padding-top: var(--pl-space-6);
+  border-top: 1px solid var(--pl-rule);
+}
+
+.pl-ab-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-5);
+}
+
+.pl-ab-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pl-space-4);
+}
+
+.pl-ab-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.pl-ab-label {
+  font-size: var(--pl-text-sm);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.pl-ab-optional {
+  font-weight: 400;
+  color: var(--pl-ink-muted);
+}
+
+.pl-ab-input {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--pl-space-3) var(--pl-space-4);
+  font-size: var(--pl-text-body);
+  line-height: 1.4;
+  color: var(--pl-ink);
+  background-color: var(--pl-canvas);
+  border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-sm);
+  transition:
+    border-color var(--pl-duration-micro) var(--pl-ease-out),
+    background-color var(--pl-duration-micro) var(--pl-ease-out);
+}
+
+.pl-ab-input::placeholder {
+  color: var(--pl-ink-muted);
+  opacity: 0.9;
+}
+
+.pl-ab-input:focus {
+  border-color: var(--pl-accent);
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.pl-ab-helper {
+  margin: 0;
+  font-size: var(--pl-text-sm);
+  color: var(--pl-ink-secondary);
+  line-height: 1.55;
+}
+
+.pl-ab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-3);
+}
+
+.pl-ab-results {
+  margin-top: var(--pl-space-6);
+  padding-top: var(--pl-space-6);
+  border-top: 1px solid var(--pl-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-6);
+}
+
+.pl-ab-verdict-banner {
+  padding: var(--pl-space-5);
+  background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
+  border-top: 2px solid var(--pl-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+}
+
+.pl-ab-verdict-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+}
+
+.pl-ab-verdict-headline {
+  margin: var(--pl-space-1) 0 0;
+  font-size: var(--pl-text-h2);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--pl-ink);
+}
+
+.pl-ab-verdict-summary {
+  margin: 0;
+  font-size: var(--pl-text-body);
+  color: var(--pl-ink-secondary);
+}
+
+.pl-ab-verdict-note {
+  margin: 0;
+  font-size: var(--pl-text-sm);
+  color: var(--pl-ink-muted);
+}
+
+.pl-ab-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pl-space-4);
+}
+
+.pl-ab-site-card {
+  padding: var(--pl-space-5);
+  background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+  min-width: 0;
+}
+
+.pl-ab-site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+}
+
+.pl-ab-site-title {
+  margin: 0;
+  font-size: var(--pl-text-h2);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.pl-ab-site-url {
+  margin: 0;
+  font-family: var(--pl-font-mono);
+  font-size: var(--pl-text-xs);
+  color: var(--pl-accent);
+  overflow-wrap: anywhere;
+}
+
+.pl-ab-metrics-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pl-space-3);
+  padding-top: var(--pl-space-3);
+  border-top: 1px solid var(--pl-rule-subtle);
+}
+
+.pl-ab-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.pl-ab-metric-val {
+  margin: 0;
+  font-size: var(--pl-text-metric-lg);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.pl-ab-highlights {
+  margin: 0;
+  padding: var(--pl-space-3) 0 0 var(--pl-space-4);
+  border-top: 1px solid var(--pl-rule-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  font-size: var(--pl-text-sm);
+  color: var(--pl-ink-secondary);
+}
+
+.pl-ab-findings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-4);
+}
+
+.pl-ab-findings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-3);
+}
+
+.pl-ab-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+}
+
+.pl-ab-clean-state {
+  padding: var(--pl-space-5);
+  background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
+}
+
+/* MCP 1-Click Assistant Connector */
+.pl-mcp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-5);
+}
+
+.pl-mcp-agent-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+}
+
+.pl-mcp-agent-pill {
+  min-height: 44px;
+  padding: var(--pl-space-2) var(--pl-space-4);
+  font-family: var(--pl-font-sans);
+  font-size: var(--pl-text-sm);
+  font-weight: 600;
+  color: var(--pl-ink);
+  background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--pl-duration-micro) var(--pl-ease-out),
+    border-color var(--pl-duration-micro) var(--pl-ease-out),
+    color var(--pl-duration-micro) var(--pl-ease-out);
+}
+
+.pl-mcp-agent-pill.is-selected {
+  background-color: var(--pl-accent);
+  border-color: var(--pl-accent);
+  color: var(--pl-ink-on-accent);
+}
+
+@media (hover: hover) {
+  .pl-mcp-agent-pill:hover:not(.is-selected) {
+    background-color: var(--pl-surface-recessed);
+    border-color: var(--pl-rule-strong);
+  }
+}
+
+.pl-mcp-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pl-space-4);
+}
+
+.pl-mcp-step-card {
+  padding: var(--pl-space-5);
+  background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+  min-width: 0;
+}
+
+.pl-mcp-step-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+}
+
+.pl-mcp-copy-btn {
+  min-height: 44px;
+  padding-inline: var(--pl-space-3);
+}
+
+.pl-mcp-manual-details {
+  margin-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-rule-subtle);
+  padding-top: var(--pl-space-3);
+}
+
+.pl-mcp-manual-summary {
+  cursor: pointer;
+  font-size: var(--pl-text-sm);
+  font-weight: 600;
+  color: var(--pl-accent);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.pl-mcp-manual-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pl-space-3);
+  margin-top: var(--pl-space-2);
+}
+
+.pl-mcp-prompt-quote {
+  margin: 0;
+  padding: var(--pl-space-4);
+  background-color: var(--pl-surface-recessed);
+  border-left: 3px solid var(--pl-accent);
+  font-size: var(--pl-text-sm);
+  line-height: 1.6;
+  color: var(--pl-ink);
+}
+
+.pl-mcp-benefits-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pl-space-4);
+  padding-top: var(--pl-space-4);
+  border-top: 1px solid var(--pl-rule);
+}
+
+.pl-mcp-benefit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.pl-mcp-benefit-copy {
+  margin: 0;
+  font-size: var(--pl-text-sm);
+  color: var(--pl-ink-secondary);
+  line-height: 1.5;
+}
+
+@media (max-width: 860px) {
+  .pl-ab-inputs-grid,
+  .pl-ab-cards-grid,
+  .pl-mcp-steps-grid,
+  .pl-mcp-benefits-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
    Reduced Motion Discipline (0ms transitions, no animations)
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {

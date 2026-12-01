@@ -32,6 +32,7 @@ export const PROOFLAB_TOOL_NAMES = [
   'run_ux_audit',
   'get_findings',
   'compare_runs',
+  'compare_ab_urls',
   'export_report',
 ] as const;
 
@@ -40,6 +41,7 @@ export type ProofLabToolName = (typeof PROOFLAB_TOOL_NAMES)[number];
 export const PROOFLAB_PROMPT_NAMES = [
   'prooflab_audit_app',
   'prooflab_verify_fix',
+  'prooflab_ab_test_urls',
 ] as const;
 
 export type ProofLabPromptName = (typeof PROOFLAB_PROMPT_NAMES)[number];
@@ -671,7 +673,79 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
     },
   );
 
-  // 6. export_report
+  // 6. compare_ab_urls
+  server.registerTool(
+    'compare_ab_urls',
+    {
+      title: 'Compare Two Website URLs (A/B Audit)',
+      description:
+        'Audit and compare two live website URLs (Version A vs. Version B) side-by-side in a real headless browser across desktop and mobile viewports for WCAG 2.2 AA accessibility, mobile layout issues, UX clarity heuristics, and lab speed. Use whenever a user is building two website versions or pastes two URLs for A/B testing. ProofLab NEVER edits target project source code directly.',
+      inputSchema: {
+        urlA: z
+          .string()
+          .min(1)
+          .describe('Full http:// or https:// URL for Version A (baseline).'),
+        urlB: z
+          .string()
+          .min(1)
+          .describe('Full http:// or https:// URL for Version B (candidate).'),
+        labelA: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Optional friendly name for Version A (default "Version A").'),
+        labelB: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Optional friendly name for Version B (default "Version B").'),
+        userGoal: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Optional goal visitors should accomplish on both sites (e.g. "Buy one coffee bag" or "Sign up for free trial").',
+          ),
+        projectRoot: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Optional workspace path (or file:// URI) where audit runs are saved under .prooflab/runs/. Defaults to MCP workspace root or cwd.',
+          ),
+        includeLighthouse: z
+          .boolean()
+          .optional()
+          .describe('Optionally run local lab Lighthouse if installed (default false).'),
+      },
+      annotations: {
+        title: 'Compare Two Website URLs (A/B Audit)',
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      try {
+        const projectRoot = await resolveProjectRootArg(args.projectRoot, server);
+        const result = await activeEngine.compareAbUrls({
+          projectRoot,
+          urlA: args.urlA,
+          urlB: args.urlB,
+          labelA: args.labelA,
+          labelB: args.labelB,
+          userGoal: args.userGoal,
+          includeLighthouse: args.includeLighthouse,
+        });
+        return toSuccessResult(result);
+      } catch (err: unknown) {
+        return toErrorResult(err);
+      }
+    },
+  );
+
+  // 7. export_report
   server.registerTool(
     'export_report',
     {
@@ -823,6 +897,45 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
               '1. Call `run_ux_audit` with the exact same `specId`.',
               '2. Call `compare_runs(baselineRunId, candidateRunId)` and report the exact verdict (`IMPROVED`, `REGRESSED`, `MIXED`, `UNCHANGED`, or `INCOMPARABLE`) plus resolved/new/persisting findings and noise-floor-filtered lab timing deltas.',
               '3. Call `export_report` with `compareWithRunId: baselineRunId` to save the comparison report.',
+            ].join('\n'),
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    'prooflab_ab_test_urls',
+    {
+      title: 'A/B Test Two Website URLs with ProofLab',
+      description:
+        'Compare Version A and Version B of a website side-by-side for usability, accessibility, mobile layout, and speed using compare_ab_urls.',
+      argsSchema: {
+        urlA: z.string().min(1).describe('URL for Version A (baseline design).'),
+        urlB: z.string().min(1).describe('URL for Version B (challenger design).'),
+        userGoal: z
+          .string()
+          .optional()
+          .describe('Optional goal visitors should accomplish on both versions.'),
+      },
+    },
+    async (args) => ({
+      description: 'Compare Version A vs. Version B side-by-side with ProofLab MCP.',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              'Run a side-by-side A/B usability, accessibility, and mobile audit using ProofLab MCP:',
+              `- Version A: ${args.urlA}`,
+              `- Version B: ${args.urlB}`,
+              ...(args.userGoal ? [`- Visitor Goal: ${args.userGoal}`] : []),
+              '',
+              'Steps:',
+              '1. Call `compare_ab_urls` with `urlA`, `urlB`, and `userGoal`.',
+              '2. Present a plain-English summary comparing Version A vs. Version B across accessibility issues, mobile layout issues, UX heuristics, and load speed — without inventing fake composite scores and clearly noting `isHumanUsabilityEvidence: false`.',
+              '3. Highlight specific, actionable fixes for whichever version has issues, and STOP for user approval before editing any project source files.',
             ].join('\n'),
           },
         },

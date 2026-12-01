@@ -509,7 +509,7 @@ export function OverviewScreen({
               <p className="pl-integrity-copy">
                 {sharedCollectionStatus?.configured
                   ? `${sharedCollectionStatus.summary} Everything stays in your browser with zero accounts or tracking.`
-                  : 'Everything stays in your browser — zero accounts, zero ads, and zero tracking. Building your own website? Open Site Audits above to run automatic usability, mobile, and accessibility checks.'}
+                  : 'Everything stays in your browser — zero accounts, zero ads, and zero tracking. Already have two versions of a website? Open Site Audits above to paste two links or connect your AI assistant via MCP.'}
               </p>
             </div>
           </div>

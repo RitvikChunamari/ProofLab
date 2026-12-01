@@ -16,6 +16,7 @@ import {
   type RunComparison,
   type UnifiedFinding,
 } from '@prooflab/core';
+import { createDefaultCliEngine } from './engineFactory.js';
 
 const STRICT_LOOPBACK_HOSTS = new Set([
   '127.0.0.1',
@@ -206,14 +207,173 @@ export async function startDashboardServer(
   const httpServer = http.createServer(async (req, res) => {
     try {
       const method = req.method ?? 'GET';
+      const rawUrl = req.url ?? '/';
+      const rawPathOnly = rawUrl.split('?')[0] ?? '/';
+
+      // 0. Live two-URL A/B audit endpoint (POST /api/prooflab/audit-ab)
+      if (rawPathOnly === '/api/prooflab/audit-ab') {
+        if (method !== 'POST') {
+          res.setHeader('Allow', 'POST');
+          sendJson(res, 405, { error: 'Method not allowed. Use POST.' });
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let byteLen = 0;
+        for await (const chunk of req) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          byteLen += buf.byteLength;
+          if (byteLen > 16_384) {
+            sendJson(res, 413, { error: 'Request payload too large.' });
+            return;
+          }
+          chunks.push(buf);
+        }
+        let body: Record<string, unknown>;
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+        } catch {
+          sendJson(res, 400, { error: 'Request body must be valid JSON.' });
+          return;
+        }
+
+        const urlA = typeof body.urlA === 'string' ? body.urlA.trim() : '';
+        const urlB = typeof body.urlB === 'string' ? body.urlB.trim() : '';
+        if (!urlA || !urlB) {
+          sendJson(res, 400, {
+            error: 'Please enter both Version A URL and Version B URL.',
+          });
+          return;
+        }
+
+        const engine = createDefaultCliEngine();
+        try {
+          const result = await engine.compareAbUrls({
+            projectRoot,
+            urlA,
+            urlB,
+            labelA:
+              typeof body.labelA === 'string' && body.labelA.trim()
+                ? body.labelA.trim()
+                : 'Version A',
+            labelB:
+              typeof body.labelB === 'string' && body.labelB.trim()
+                ? body.labelB.trim()
+                : 'Version B',
+            userGoal:
+              typeof body.userGoal === 'string' && body.userGoal.trim()
+                ? body.userGoal.trim()
+                : undefined,
+          });
+          const toSiteSummary = (
+            label: string,
+            url: string,
+            run: AuditRunResult,
+            findings: UnifiedFinding[],
+          ) => {
+            const firstPerf = run.performanceMeasurements[0];
+            const responseMs =
+              firstPerf?.lcpMs ?? firstPerf?.domContentLoadedMs ?? run.durationMs;
+            const pageBytes = firstPerf?.transferBytes ?? null;
+            const a11yCount = run.accessibilityViolations.length;
+            const uxCount = run.heuristicObservations.length;
+            return {
+              label,
+              url,
+              responseMs: typeof responseMs === 'number' ? Math.round(responseMs) : null,
+              pageBytes: typeof pageBytes === 'number' ? Math.round(pageBytes) : null,
+              accessibilityIssueCount: a11yCount,
+              uxIssueCount: uxCount,
+              totalIssueCount: findings.length,
+              highlights: [
+                `${run.target.viewports.length} viewports checked (Desktop + Mobile)`,
+                `${a11yCount} WCAG 2.2 AA accessibility ${a11yCount === 1 ? 'issue' : 'issues'}`,
+                `${uxCount} mobile & usability ${uxCount === 1 ? 'issue' : 'issues'}`,
+              ],
+              findings: findings.map((f) => ({
+                id: f.id,
+                severity: f.severity,
+                category:
+                  f.bucket === 'accessibility_rule_violations'
+                    ? 'accessibility'
+                    : f.bucket === 'performance_measurements'
+                      ? 'performance'
+                      : f.ruleId.includes('overflow') || f.ruleId.includes('tap')
+                        ? 'mobile'
+                        : 'clarity',
+                title: f.title,
+                whyItMatters: f.userImpact,
+                howToFix: f.suggestedFix,
+                detail: [f.evidence.viewport, f.evidence.selector, f.evidence.measuredValue]
+                  .filter(Boolean)
+                  .join(' · ') || undefined,
+              })),
+            };
+          };
+
+          const siteA = toSiteSummary(
+            result.labelA,
+            result.urlA,
+            result.runA,
+            result.findingsA,
+          );
+          const siteB = toSiteSummary(
+            result.labelB,
+            result.urlB,
+            result.runB,
+            result.findingsB,
+          );
+          const verdict =
+            siteB.totalIssueCount < siteA.totalIssueCount
+              ? 'B_FEWER_ISSUES'
+              : siteA.totalIssueCount < siteB.totalIssueCount
+                ? 'A_FEWER_ISSUES'
+                : 'TIED';
+          const verdictHeadline =
+            verdict === 'B_FEWER_ISSUES'
+              ? `${siteB.label} has fewer issues (${siteB.totalIssueCount} vs. ${siteA.totalIssueCount})`
+              : verdict === 'A_FEWER_ISSUES'
+                ? `${siteA.label} has fewer issues (${siteA.totalIssueCount} vs. ${siteB.totalIssueCount})`
+                : `Both versions have the same issue count (${siteA.totalIssueCount} each)`;
+
+          sendJson(res, 200, {
+            schemaVersion: PROOFLAB_V2_SCHEMA_VERSION,
+            auditMode: 'local-playwright',
+            auditModeLabel: 'Full Real-Browser Audit (Playwright + Axe WCAG 2.2 AA)',
+            comparedAtIso: new Date().toISOString(),
+            userGoal:
+              typeof body.userGoal === 'string' && body.userGoal.trim()
+                ? body.userGoal.trim()
+                : undefined,
+            verdict,
+            verdictHeadline,
+            verdictSummary: result.comparison.summary,
+            epistemicNote:
+              'Automated real-browser checks catch real bugs and layout issues, but do not replace human usability testing.',
+            siteA,
+            siteB,
+            ...result,
+          });
+        } catch (err: unknown) {
+          const statusCode =
+            err instanceof ProofLabError &&
+            (err.code === 'INVALID_INPUT' || err.code === 'TARGET_BLOCKED_BY_POLICY')
+              ? 400
+              : 502;
+          sendJson(res, statusCode, {
+            error: err instanceof Error ? err.message : String(err),
+            hint: err instanceof ProofLabError ? err.hint : undefined,
+          });
+        } finally {
+          await engine.adapters.disposeAll();
+        }
+        return;
+      }
+
       if (method !== 'GET' && method !== 'HEAD') {
         res.setHeader('Allow', 'GET, HEAD');
         sendJson(res, 405, { error: 'Method not allowed' });
         return;
       }
-
-      const rawUrl = req.url ?? '/';
-      const rawPathOnly = rawUrl.split('?')[0] ?? '/';
 
       // 1. Audits API
       if (rawPathOnly === '/api/prooflab/audits') {

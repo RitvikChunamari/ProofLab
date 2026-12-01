@@ -48,6 +48,7 @@ function formatHelp(): string {
     '  prooflab inspect [--project <dir>] [--url <url>] [--static-dir <dir>] [--json]',
     '  prooflab spec --title <t> [--goal <g>...] [--route <r>...] [--url <url>] [--static-dir <dir>] [--project <dir>] [--json]',
     '  prooflab audit [--spec <id>] [--url <url>] [--static-dir <dir>] [--platform web] [--project <dir>] [--lighthouse] [--allow-mutations] [--json]',
+    '  prooflab ab --url-a <urlA> --url-b <urlB> [--label-a <name>] [--label-b <name>] [--goal <text>] [--project <dir>] [--json]',
     '  prooflab findings --run <runId> [--bucket <b>] [--min-severity <s>] [--limit <n>] [--project <dir>] [--json]',
     '  prooflab compare --baseline <id> --candidate <id> [--project <dir>] [--json]',
     '  prooflab export --run <id> [--compare <baseId>] [--format json|markdown|html] [--out <path>] [--project <dir>] [--json]',
@@ -719,6 +720,61 @@ export async function runCli(
           process.once('SIGTERM', shutdown);
         });
         return 0;
+      }
+
+      case 'ab': {
+        const { values } = parseArgs({
+          args: rest,
+          strict: true,
+          options: {
+            'url-a': { type: 'string' },
+            'url-b': { type: 'string' },
+            'label-a': { type: 'string' },
+            'label-b': { type: 'string' },
+            goal: { type: 'string' },
+            project: { type: 'string' },
+            lighthouse: { type: 'boolean', default: false },
+            json: { type: 'boolean', default: false },
+          },
+        });
+
+        const urlA = values['url-a']?.trim();
+        const urlB = values['url-b']?.trim();
+        if (!urlA || !urlB) {
+          throw new ProofLabError(
+            'INVALID_INPUT',
+            'Both --url-a and --url-b are required for A/B URL comparison.',
+            { hint: 'Example: prooflab ab --url-a http://127.0.0.1:3000 --url-b http://127.0.0.1:3001' },
+          );
+        }
+
+        const projectRoot = path.resolve(cwd, values.project ?? '.');
+        const engine = deps?.engine ?? createDefaultCliEngine();
+        try {
+          const result = await engine.compareAbUrls({
+            projectRoot,
+            urlA,
+            urlB,
+            labelA: values['label-a'],
+            labelB: values['label-b'],
+            userGoal: values.goal,
+            includeLighthouse: values.lighthouse,
+          });
+          if (values.json) {
+            stdout(`${JSON.stringify(result, null, 2)}\n`);
+          } else {
+            stdout(`ProofLab A/B URL Comparison (${result.comparison.verdict})\n`);
+            stdout(`Version A (${result.labelA}): ${result.urlA} -> ${result.findingsA.length} issues\n`);
+            stdout(`Version B (${result.labelB}): ${result.urlB} -> ${result.findingsB.length} issues\n`);
+            stdout(`Summary: ${result.comparison.summary}\n`);
+            stdout(`Note: Automated browser audit only (isHumanUsabilityEvidence=false).\n`);
+          }
+          return 0;
+        } finally {
+          if (!deps?.engine) {
+            await engine.adapters.disposeAll();
+          }
+        }
       }
 
       default:

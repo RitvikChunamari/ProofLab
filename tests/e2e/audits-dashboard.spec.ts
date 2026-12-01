@@ -1,170 +1,129 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const SAMPLE_V2_REPORT = {
+const SAMPLE_AB_AUDIT_RESPONSE = {
   schemaVersion: '2.0',
-  exportedAtIso: '2026-11-29T07:00:00.000Z',
-  run: {
-    schemaVersion: '2.0',
-    runId: 'run-after-e2e',
-    specId: 'spec-static-a11y',
-    specTitle: 'Static Accessibility & Responsive Audit',
-    createdAtIso: '2026-11-29T07:00:00.000Z',
-    durationMs: 1420,
-    platform: 'web',
-    adapterId: 'web-playwright',
-    target: {
-      projectName: 'static-unlabelled-demo',
-      projectRoot: '/tmp/static-unlabelled-demo',
-      origin: 'http://127.0.0.1:51234',
-      frameworkDetected: 'static-html',
-      routesAudited: ['/'],
-      viewports: [
-        { name: 'desktop-1440', width: 1440, height: 900, isMobile: false },
-        { name: 'mobile-375', width: 375, height: 812, isMobile: true },
-      ],
-    },
-    epistemic: {
-      isHumanUsabilityEvidence: false,
-      actor: 'automated_browser_agent',
-      limitations: [
-        'Automated browser execution does not count as human usability participant evidence.',
-      ],
-    },
-    automatedTaskChecks: [
+  auditMode: 'edge-html',
+  auditModeLabel: 'Live Page Audit (HTML, Accessibility & Speed)',
+  comparedAtIso: '2026-11-30T17:30:00.000Z',
+  userGoal: 'Understand the offer and click the main button',
+  verdict: 'B_FEWER_ISSUES',
+  verdictHeadline: 'Version B has fewer issues (0 vs. 2)',
+  verdictSummary:
+    'Version B had 0 automated issues while Version A had 2 issues (1 accessibility, 1 clarity).',
+  epistemicNote:
+    'Automated checks spot real issues but never replace real human usability testing.',
+  siteA: {
+    label: 'Version A',
+    url: 'https://example.com/',
+    statusCode: 200,
+    responseMs: 210,
+    pageBytes: 42100,
+    accessibilityIssueCount: 1,
+    uxIssueCount: 1,
+    totalIssueCount: 2,
+    highlights: ['HTTP 200 OK', '1 accessibility issue', '1 clarity issue'],
+    findings: [
       {
-        scenarioId: 'primary-save',
-        name: 'Activate primary save button',
-        userGoal: 'Save item',
-        route: '/',
-        viewport: 'desktop-1440',
-        status: 'passed',
-        durationMs: 180,
-        stepsCompleted: 2,
-        totalSteps: 2,
-        consoleErrors: [],
-        networkErrors: [],
+        id: 'e2e-a1',
+        severity: 'serious',
+        category: 'accessibility',
+        title: 'Image missing alt text',
+        whyItMatters: 'Screen readers cannot describe this image to visitors.',
+        howToFix: 'Add concise alt text to every informative image.',
+      },
+      {
+        id: 'e2e-a2',
+        severity: 'moderate',
+        category: 'clarity',
+        title: 'Vague button text ("Click here")',
+        whyItMatters: 'Visitors cannot tell what the button does before clicking.',
+        howToFix: 'Use a direct label describing the action.',
       },
     ],
-    accessibilityViolations: [],
-    performanceMeasurements: [
-      {
-        route: '/',
-        viewport: 'desktop-1440',
-        kind: 'lab',
-        environment: 'local-chromium',
-        lcpMs: 84,
-        cls: 0.0,
-        inpMs: 24,
-        domContentLoadedMs: 42,
-        transferBytes: 4200,
-        externalRequestCount: 0,
-      },
-    ],
-    heuristicObservations: [],
-    humanUsabilityEvidence: {
-      status: 'none_recorded',
-      sessionCount: 0,
-      linkedSessionIds: [],
-      note: 'No human usability sessions are attached to this automated audit run.',
-    },
-    artifacts: [],
-    redactionSummary: {
-      redactedCount: 0,
-      categories: [],
-      maskedDomInputsCount: 0,
-    },
-    environment: {
-      nodeVersion: 'v26.13.1',
-      os: 'darwin-arm64',
-      browserName: 'chromium',
-    },
   },
-  findings: [],
-  comparison: {
-    schemaVersion: '2.0',
-    baselineRunId: 'run-before-e2e',
-    candidateRunId: 'run-after-e2e',
-    comparedAtIso: '2026-11-29T07:00:00.000Z',
-    specMatch: true,
-    verdict: 'IMPROVED',
-    timingNoiseFloorMs: 300,
-    resolvedFindings: [
-      {
-        id: 'axe-button-name',
-        fingerprint: 'accessibility_rule_violations::button-name::/::desktop-1440::#save-btn',
-        bucket: 'accessibility_rule_violations',
-        ruleId: 'button-name',
-        severity: 'critical',
-        title: 'Accessibility (button-name): Buttons must have discernible text',
-        plainLanguageSummary: 'Icon-only save button lacked visible text or aria-label.',
-        userImpact: 'Screen-reader users could not tell what the button does.',
-        suggestedFix: 'Add an aria-label="Save bookmark" attribute to #save-btn.',
-        evidence: { route: '/', viewport: 'desktop-1440', selector: '#save-btn' },
-      },
-    ],
-    newFindings: [],
-    persistingFindings: [],
-    taskDeltas: [
-      {
-        scenarioId: 'primary-save',
-        name: 'Activate primary save button',
-        baselineStatus: 'failed',
-        candidateStatus: 'passed',
-        change: 'fixed',
-      },
-    ],
-    performanceDeltas: [],
-    screenshotPairs: [],
-    summary: 'Automated checks verified improvement: 1 finding resolved, 1 task fixed, 0 regressions.',
-    epistemicNote:
-      'Comparison reflects automated checks only and does not substitute for human usability participant testing.',
+  siteB: {
+    label: 'Version B',
+    url: 'https://prooflab.pages.dev/',
+    statusCode: 200,
+    responseMs: 92,
+    pageBytes: 18400,
+    accessibilityIssueCount: 0,
+    uxIssueCount: 0,
+    totalIssueCount: 0,
+    highlights: ['HTTP 200 OK', '0 accessibility issues', 'Mobile viewport configured'],
+    findings: [],
   },
 };
 
-test.describe('ProofLab 2.0 Engineering Audits Dashboard (/audits)', () => {
-  test('renders honest empty state, imports v2 report, switches tabs, passes WCAG 2.2 AA Axe and 320px/375px/1440px responsive checks', async ({
+test.describe('ProofLab Site Audits (/audits — Paste Two URLs & Connect MCP)', () => {
+  test('renders AMOLED dark high-contrast Paste Two URLs & MCP tabs, compares two URLs without JSON upload, passes WCAG 2.2 AA Axe and 320px/375px/768px/1440px responsive checks', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/audits');
-    await expect(
-      page.getByRole('heading', { level: 1, name: /Automatic Website Checks/i }),
-    ).toBeVisible();
-
-    const emptyAxe = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(emptyAxe.violations).toEqual([]);
-
-    // Import valid v2 report JSON
-    const fileInput = page.locator('input[type="file"]');
-    await fileInput.setInputFiles({
-      name: 'prooflab-audit-after.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(SAMPLE_V2_REPORT), 'utf8'),
+    await page.route('**/api/prooflab/audit-ab', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(SAMPLE_AB_AUDIT_RESPONSE),
+      });
     });
 
-    await expect(
-      page.getByRole('heading', { name: 'static-unlabelled-demo' }),
-    ).toBeVisible();
-    await expect(page.getByText(/IMPROVED/i).first()).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/audits');
 
-    // Switch through Compare tab and wait for finite settle animation before Axe color-contrast audit
-    await page.getByRole('tab', { name: /Compare/i }).click();
     await expect(
-      page.getByText(/Buttons must have discernible text/i),
+      page.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
     ).toBeVisible();
+    await expect(page.locator('input[type="file"]')).toHaveCount(0);
+
+    // Wait for animations then run Axe WCAG 2.2 AA contrast & accessibility check on AMOLED dark mode
     await page.evaluate(async () => {
       await Promise.all(
         document.getAnimations().map((anim) => anim.finished.catch(() => undefined)),
       );
     });
-
-    const populatedAxe = await new AxeBuilder({ page })
+    const initialAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
-    expect(populatedAxe.violations).toEqual([]);
+    expect(initialAxe.violations).toEqual([]);
+
+    // Fill example URLs and run two-URL A/B comparison
+    await page.getByRole('button', { name: /Try Example Links/i }).click();
+    await page.getByRole('button', { name: /Compare Version A vs\. B/i }).click();
+
+    await expect(page.getByTestId('ab-url-results')).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: /Version B has fewer issues \(0 vs\. 2\)/i,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(/Image missing alt text/i)).toBeVisible();
+
+    await page.evaluate(async () => {
+      await Promise.all(
+        document.getAnimations().map((anim) => anim.finished.catch(() => undefined)),
+      );
+    });
+    const resultsAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(resultsAxe.violations).toEqual([]);
+
+    // Switch to Connect AI Assistant (MCP) tab and verify 1-click agent selector + Axe WCAG 2.2 AA
+    await page.getByRole('tab', { name: /Connect AI Assistant \(MCP\)/i }).click();
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: /Connect ProofLab MCP to Your AI Builder/i,
+      }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Cursor' }).click();
+    await expect(page.getByText(/init-agent cursor/i)).toBeVisible();
+
+    const mcpAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(mcpAxe.violations).toEqual([]);
 
     // Check 768px, 375px and 320px zero horizontal overflow
     for (const width of [768, 375, 320]) {

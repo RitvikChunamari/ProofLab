@@ -596,7 +596,7 @@ describe('@prooflab/mcp Streamable HTTP transport', () => {
       await client.connect(clientTransport);
       try {
         const tools = await client.listTools();
-        expect(tools.tools).toHaveLength(6);
+        expect(tools.tools).toHaveLength(PROOFLAB_TOOL_NAMES.length);
       } finally {
         await client.close();
       }
