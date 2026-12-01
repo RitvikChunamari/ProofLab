@@ -64,6 +64,9 @@ function renderMarkdownReport(report: ExportedAuditReport): string {
       `- **Resolved Findings:** ${comparison.resolvedFindings.length}`,
       `- **New Findings:** ${comparison.newFindings.length}`,
       `- **Persisting Findings:** ${comparison.persistingFindings.length}`,
+      ...(comparison.a11yTreeDiff
+        ? [`- **Accessibility Tree Diff:** ${comparison.a11yTreeDiff.summary}`]
+        : []),
       '',
     );
   }
@@ -121,12 +124,19 @@ function renderMarkdownReport(report: ExportedAuditReport): string {
   } else {
     for (const f of findings) {
       lines.push(
-        `### [${f.severity.toUpperCase()}] ${f.title}`,
+        `### [${f.severity.toUpperCase()}] ${f.title}${f.caughtBeyondStaticScanners ? ' _(Caught Beyond Lighthouse/Axe)_' : ''}`,
         `- **Evidence Category:** \`${f.bucket}\``,
         `- **Location:** \`${f.evidence.route}\` @ \`${f.evidence.viewport}\`${f.evidence.selector ? ` · \`${f.evidence.selector}\`` : ''}`,
+        ...(f.wcagCriterion
+          ? [`- **WCAG 2.2:** [${f.wcagCriterion.id} ${f.wcagCriterion.title} (${f.wcagCriterion.level})](${f.wcagCriterion.url})`]
+          : []),
+        ...(f.sourceLocation
+          ? [`- **Source Location:** \`${f.sourceLocation.filePath}:${f.sourceLocation.line}\` (${f.sourceLocation.matchReason})`]
+          : []),
         `- **What happened:** ${f.plainLanguageSummary}`,
         `- **User impact:** ${f.userImpact}`,
         `- **Suggested fix:** ${f.suggestedFix}`,
+        ...(f.codeFix ? ['', '```html', f.codeFix, '```'] : []),
         ...(f.evidence.screenshotPath
           ? [`- **Screenshot:** \`${f.evidence.screenshotPath}\``]
           : []),

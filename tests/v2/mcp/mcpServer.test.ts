@@ -14,6 +14,7 @@ import {
 } from '@prooflab/core';
 import {
   PROOFLAB_TOOL_NAMES,
+  createDefaultEngine,
   createProofLabMcpServer,
   startStreamableHttpServer,
 } from '@prooflab/mcp';
@@ -604,4 +605,57 @@ describe('@prooflab/mcp Streamable HTTP transport', () => {
       await started.close();
     }
   });
+
+  it('executes single-call audit_flow MCP tool with openModal behavioral probe and file:line source mapping', async () => {
+    const projectRoot = await makeTempProject({
+      'index.html': [
+        '<!doctype html><html lang="en"><head><title>Flow</title></head><body><main>',
+        '<h1>Pricing</h1><p>Save 50% yearly</p><p>60% OFF today</p>',
+        '<button id="open-btn" aria-haspopup="dialog" onclick="document.getElementById(\'dlg\').style.display=\'block\'">Open modal settings</button>',
+        '<div id="dlg" role="dialog" style="display:none"><button id="ok">Done</button></div>',
+        '</main></body></html>',
+      ].join(''),
+    });
+
+    const engine = createDefaultEngine();
+    const server = createProofLabMcpServer(engine);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-flow-client', version: '1.0.0' });
+    await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+
+    try {
+      const flowRes = await client.callTool({
+        name: 'audit_flow',
+        arguments: {
+          projectRoot,
+          staticDir: '.',
+          route: '/',
+          userGoal: 'Verify pricing copy and modal dismissal',
+          steps: [{ action: 'openModal', selector: '#open-btn' }],
+          includeMobile: false,
+        },
+      });
+      expect(flowRes.isError).not.toBe(true);
+      const parsed = parseToolTextJson<{
+        schemaVersion: string;
+        summary: { caughtBeyondStaticScannersCount: number };
+        findings: Array<{
+          ruleId: string;
+          sourceLocation?: { filePath: string; line: number };
+          wcagCriterion?: { id: string };
+        }>;
+        a11yTreeSnapshots: unknown[];
+      }>(flowRes as { content?: Array<{ type: string; text?: string }> });
+
+      expect(parsed.schemaVersion).toBe('2.0');
+      expect(parsed.summary.caughtBeyondStaticScannersCount).toBeGreaterThanOrEqual(2);
+      expect(parsed.a11yTreeSnapshots.length).toBeGreaterThanOrEqual(1);
+      expect(parsed.findings.some((f) => f.ruleId === 'modal_escape_broken')).toBe(true);
+      expect(
+        parsed.findings.some((f) => f.sourceLocation?.filePath === 'index.html'),
+      ).toBe(true);
+    } finally {
+      await Promise.all([client.close(), server.close(), engine.adapters.disposeAll()]);
+    }
+  }, 30_000);
 });

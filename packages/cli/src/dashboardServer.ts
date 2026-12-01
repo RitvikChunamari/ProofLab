@@ -42,7 +42,7 @@ const MIME_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-const SPA_ROUTES = new Set(['/', '/audits', '/results', '/presentation']);
+const SPA_ROUTES = new Set(['/', '/audits', '/results', '/presentation', '/click-test']);
 
 export interface DashboardAuditsPayload {
   schemaVersion: typeof PROOFLAB_V2_SCHEMA_VERSION;
@@ -264,6 +264,13 @@ export async function startDashboardServer(
                 ? body.userGoal.trim()
                 : undefined,
           });
+          const toArtifactUrl = (runId: string, artifactPath?: string): string | undefined => {
+            if (!artifactPath) return undefined;
+            const filename = path.basename(artifactPath);
+            if (!/^[a-zA-Z0-9._-]+\.png$/i.test(filename)) return undefined;
+            return `/api/prooflab/artifacts/${encodeURIComponent(runId)}/${encodeURIComponent(filename)}`;
+          };
+
           const toSiteSummary = (
             label: string,
             url: string,
@@ -276,21 +283,38 @@ export async function startDashboardServer(
             const pageBytes = firstPerf?.transferBytes ?? null;
             const a11yCount = run.accessibilityViolations.length;
             const uxCount = run.heuristicObservations.length;
+            const caughtBeyondCount = findings.filter(
+              (f) => f.caughtBeyondStaticScanners === true,
+            ).length;
+            const desktopArt = run.artifacts.find(
+              (a) => a.kind === 'screenshot' && a.viewport.includes('desktop'),
+            ) ?? run.artifacts.find((a) => a.kind === 'screenshot');
+            const mobileArt = run.artifacts.find(
+              (a) => a.kind === 'screenshot' && a.viewport.includes('mobile'),
+            );
+            const screenshotUrl = toArtifactUrl(run.runId, desktopArt?.path);
+            const mobileScreenshotUrl = toArtifactUrl(run.runId, mobileArt?.path);
+
             return {
               label,
               url,
+              runId: run.runId,
+              ...(screenshotUrl ? { screenshotUrl } : {}),
+              ...(mobileScreenshotUrl ? { mobileScreenshotUrl } : {}),
               responseMs: typeof responseMs === 'number' ? Math.round(responseMs) : null,
               pageBytes: typeof pageBytes === 'number' ? Math.round(pageBytes) : null,
               accessibilityIssueCount: a11yCount,
               uxIssueCount: uxCount,
+              caughtBeyondStaticScannersCount: caughtBeyondCount,
               totalIssueCount: findings.length,
               highlights: [
                 `${run.target.viewports.length} viewports checked (Desktop + Mobile)`,
                 `${a11yCount} WCAG 2.2 AA accessibility ${a11yCount === 1 ? 'issue' : 'issues'}`,
-                `${uxCount} mobile & usability ${uxCount === 1 ? 'issue' : 'issues'}`,
+                `${uxCount} interactive & mobile ${uxCount === 1 ? 'issue' : 'issues'}${caughtBeyondCount > 0 ? ` (${caughtBeyondCount} caught beyond Lighthouse/Axe)` : ''}`,
               ],
               findings: findings.map((f) => ({
                 id: f.id,
+                ruleId: f.ruleId,
                 severity: f.severity,
                 category:
                   f.bucket === 'accessibility_rule_violations'
@@ -306,6 +330,15 @@ export async function startDashboardServer(
                 detail: [f.evidence.viewport, f.evidence.selector, f.evidence.measuredValue]
                   .filter(Boolean)
                   .join(' · ') || undefined,
+                viewport: f.evidence.viewport,
+                ...(f.evidence.selector ? { selector: f.evidence.selector } : {}),
+                ...(f.evidence.boundingBox ? { boundingBox: f.evidence.boundingBox } : {}),
+                ...(f.sourceLocation ? { sourceLocation: f.sourceLocation } : {}),
+                ...(f.wcagCriterion ? { wcagCriterion: f.wcagCriterion } : {}),
+                ...(f.codeFix ? { codeFix: f.codeFix } : {}),
+                ...(f.caughtBeyondStaticScanners !== undefined
+                  ? { caughtBeyondStaticScanners: f.caughtBeyondStaticScanners }
+                  : {}),
               })),
             };
           };
@@ -349,6 +382,9 @@ export async function startDashboardServer(
             verdictSummary: result.comparison.summary,
             epistemicNote:
               'Automated real-browser checks catch real bugs and layout issues, but do not replace human usability testing.',
+            ...(result.comparison.a11yTreeDiff
+              ? { a11yTreeDiff: result.comparison.a11yTreeDiff }
+              : {}),
             siteA,
             siteB,
             ...result,

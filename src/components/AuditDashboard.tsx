@@ -9,11 +9,20 @@ import '../styles/results.css';
 import '../styles/audits.css';
 import { AbUrlAuditPanel } from './AbUrlAuditPanel';
 import { AuditMcpSetup } from './AuditMcpSetup';
+import { HumanClickTestPanel } from './HumanClickTestPanel';
+import {
+  PinnedScreenshot,
+  type ScreenshotBoundingBoxPct,
+} from './PinnedScreenshot';
 import { PrecisionMetricValue } from './PrecisionMetricValue';
 import {
   SlidingSegmentedControl,
   type SegmentedOption,
 } from './SlidingSegmentedControl';
+import {
+  buildMarkdownPrSummary,
+  downloadProofCardPng,
+} from '../utils/proofCardExport';
 
 export type FrameworkKind =
   | 'react'
@@ -183,6 +192,19 @@ export interface UnifiedFinding {
   plainLanguageSummary: string;
   userImpact: string;
   suggestedFix: string;
+  caughtBeyondStaticScanners?: boolean;
+  wcagCriterion?: {
+    id: string;
+    title: string;
+    level: 'A' | 'AA' | 'AAA' | 'Best Practice';
+    url: string;
+  };
+  sourceLocation?: {
+    filePath: string;
+    line: number;
+    matchReason: string;
+  };
+  codeFix?: string;
   evidence: {
     route: string;
     viewport: string;
@@ -190,6 +212,7 @@ export interface UnifiedFinding {
     measuredValue?: string;
     screenshotPath?: string;
     helpUrl?: string;
+    boundingBox?: ScreenshotBoundingBoxPct;
   };
 }
 
@@ -244,6 +267,13 @@ export interface RunComparison {
   taskDeltas: TaskDelta[];
   performanceDeltas: PerformanceDelta[];
   screenshotPairs: ScreenshotPair[];
+  a11yTreeDiff?: {
+    added: Array<{ role: string; name: string; viewport: string }>;
+    removed: Array<{ role: string; name: string; viewport: string }>;
+    newlyUnlabeled: Array<{ role: string; name: string; viewport: string }>;
+    fixedLabels: Array<{ role: string; name: string; viewport: string }>;
+    summary: string;
+  };
   summary: string;
   epistemicNote: string;
 }
@@ -779,7 +809,7 @@ function ArtifactPreviewFrame({
   );
 }
 
-type AuditWorkbenchMode = 'urls' | 'mcp';
+type AuditWorkbenchMode = 'urls' | 'mcp' | 'clicktest';
 
 /**
  * ProofLab Site Audits Dashboard (/audits).
@@ -801,6 +831,8 @@ export function AuditDashboard({
   const [bucketFilter, setBucketFilter] = useState<FindingBucketFilter>('all');
   const [severityFilter, setSeverityFilter] =
     useState<FindingSeverityFilter>('all');
+  const [activeComparePinId, setActiveComparePinId] = useState<string | null>(null);
+  const [compareShareNote, setCompareShareNote] = useState<string | null>(null);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -1032,6 +1064,11 @@ export function AuditDashboard({
         label: 'Connect AI Assistant (MCP)',
         panelId: 'pl-audit-workbench-mcp',
       },
+      {
+        value: 'clicktest',
+        label: 'Ask Real People (Click Test)',
+        panelId: 'pl-audit-workbench-clicktest',
+      },
     ],
     [],
   );
@@ -1108,7 +1145,7 @@ export function AuditDashboard({
                 }}
               />
             </div>
-          ) : (
+          ) : workbenchMode === 'mcp' ? (
             <div
               id="pl-audit-workbench-mcp"
               role="tabpanel"
@@ -1116,6 +1153,15 @@ export function AuditDashboard({
               className="pl-workbench-panel"
             >
               <AuditMcpSetup />
+            </div>
+          ) : (
+            <div
+              id="pl-audit-workbench-clicktest"
+              role="tabpanel"
+              aria-labelledby="pl-workbench-tab-clicktest"
+              className="pl-workbench-panel"
+            >
+              <HumanClickTestPanel />
             </div>
           )}
 
@@ -1763,46 +1809,71 @@ export function AuditDashboard({
                               >
                                 {finding.severity}
                               </span>
-                              <span className="pl-badge">
-                                {formatBucketLabel(finding.bucket)}
-                              </span>
-                              {wcagTags.slice(0, 2).map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="pl-badge pl-badge-mono"
-                                >
-                                  {tag}
+                                <span className="pl-badge">
+                                  {formatBucketLabel(finding.bucket)}
                                 </span>
-                              ))}
+                                {finding.caughtBeyondStaticScanners && (
+                                  <span className="pl-badge pl-badge-warning">
+                                    Caught Beyond Lighthouse/Axe
+                                  </span>
+                                )}
+                                {finding.wcagCriterion && (
+                                  <a
+                                    href={finding.wcagCriterion.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="pl-badge pl-badge-mono pl-audit-ext-link"
+                                  >
+                                    WCAG 2.2 · {finding.wcagCriterion.id}
+                                  </a>
+                                )}
+                                {finding.sourceLocation && (
+                                  <span className="pl-badge pl-badge-mono">
+                                    {finding.sourceLocation.filePath}:{finding.sourceLocation.line}
+                                  </span>
+                                )}
+                                {wcagTags.slice(0, 2).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="pl-badge pl-badge-mono"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="pl-audit-finding-detail-grid">
-                            <div className="pl-audit-finding-col">
-                              <p className="pl-audit-finding-col-label">
-                                Plain-Language Summary
-                              </p>
-                              <p className="pl-audit-finding-col-body">
-                                {finding.plainLanguageSummary}
-                              </p>
+                            <div className="pl-audit-finding-detail-grid">
+                              <div className="pl-audit-finding-col">
+                                <p className="pl-audit-finding-col-label">
+                                  Plain-Language Summary
+                                </p>
+                                <p className="pl-audit-finding-col-body">
+                                  {finding.plainLanguageSummary}
+                                </p>
+                              </div>
+                              <div className="pl-audit-finding-col">
+                                <p className="pl-audit-finding-col-label">
+                                  User Impact
+                                </p>
+                                <p className="pl-audit-finding-col-body">
+                                  {finding.userImpact}
+                                </p>
+                              </div>
+                              <div className="pl-audit-finding-col pl-audit-finding-fix">
+                                <p className="pl-audit-finding-col-label">
+                                  Recommended Minimal Fix
+                                </p>
+                                <p className="pl-audit-finding-col-body">
+                                  {finding.suggestedFix}
+                                </p>
+                                {finding.codeFix && (
+                                  <pre className="pl-code-fix-pre">
+                                    <code>{finding.codeFix}</code>
+                                  </pre>
+                                )}
+                              </div>
                             </div>
-                            <div className="pl-audit-finding-col">
-                              <p className="pl-audit-finding-col-label">
-                                User Impact
-                              </p>
-                              <p className="pl-audit-finding-col-body">
-                                {finding.userImpact}
-                              </p>
-                            </div>
-                            <div className="pl-audit-finding-col pl-audit-finding-fix">
-                              <p className="pl-audit-finding-col-label">
-                                Recommended Minimal Fix
-                              </p>
-                              <p className="pl-audit-finding-col-body">
-                                {finding.suggestedFix}
-                              </p>
-                            </div>
-                          </div>
                         </li>
                       );
                     })}
@@ -2041,9 +2112,154 @@ export function AuditDashboard({
                       <p className="pl-audit-verdict-summary">
                         {activeReport.comparison.summary}
                       </p>
+                      {activeReport.comparison.a11yTreeDiff && (
+                        <p className="pl-audit-section-subtext">
+                          {activeReport.comparison.a11yTreeDiff.summary}
+                        </p>
+                      )}
                       <p className="pl-audit-section-subtext">
                         {activeReport.comparison.epistemicNote}
                       </p>
+                      <div className="pl-proof-share-bar">
+                        <button
+                          type="button"
+                          className="pl-btn pl-btn-primary"
+                          onClick={() => {
+                            const comp = activeReport.comparison;
+                            if (!comp) return;
+                            const caughtBeyondCount = unifiedFindings.filter(
+                              (f) => f.caughtBeyondStaticScanners,
+                            ).length;
+                            void downloadProofCardPng({
+                              auditModeLabel: 'Local MCP Playwright Verification',
+                              verdictHeadline: `Before/After: ${comp.verdict}`,
+                              verdictSummary: comp.summary,
+                              a11yTreeSummary: comp.a11yTreeDiff?.summary,
+                              siteA: {
+                                label: 'Baseline',
+                                url: comp.baselineRunId,
+                                totalIssueCount:
+                                  comp.resolvedFindings.length + comp.persistingFindings.length,
+                                accessibilityIssueCount: comp.resolvedFindings.filter(
+                                  (f) => f.bucket === 'accessibility_rule_violations',
+                                ).length,
+                                uxIssueCount: comp.resolvedFindings.length,
+                                caughtBeyondCount: comp.resolvedFindings.filter(
+                                  (f) => f.caughtBeyondStaticScanners,
+                                ).length,
+                                responseMs: null,
+                                pageBytes: null,
+                                screenshotUrl: isServedArtifactImageUrl(
+                                  comp.screenshotPairs[0]?.baselinePath,
+                                )
+                                  ? comp.screenshotPairs[0]?.baselinePath
+                                  : undefined,
+                              },
+                              siteB: {
+                                label: 'Candidate',
+                                url: comp.candidateRunId,
+                                totalIssueCount: unifiedFindings.length,
+                                accessibilityIssueCount:
+                                  activeReport.run.accessibilityViolations.length,
+                                uxIssueCount: activeReport.run.heuristicObservations.length,
+                                caughtBeyondCount,
+                                responseMs: null,
+                                pageBytes: null,
+                                screenshotUrl: isServedArtifactImageUrl(
+                                  comp.screenshotPairs[0]?.candidatePath,
+                                )
+                                  ? comp.screenshotPairs[0]?.candidatePath
+                                  : undefined,
+                              },
+                              findings: unifiedFindings.slice(0, 6).map((f) => ({
+                                side: 'B' as const,
+                                sideLabel: 'Candidate',
+                                severity: f.severity,
+                                title: f.title,
+                                wcagId: f.wcagCriterion?.id,
+                                wcagTitle: f.wcagCriterion?.title,
+                                wcagUrl: f.wcagCriterion?.url,
+                                fileLine: f.sourceLocation
+                                  ? `${f.sourceLocation.filePath}:${f.sourceLocation.line}`
+                                  : undefined,
+                                codeFix: f.codeFix,
+                                caughtBeyondStaticScanners: f.caughtBeyondStaticScanners,
+                              })),
+                            })
+                              .then(() =>
+                                setCompareShareNote('Downloaded AMOLED Proof Card (PNG).'),
+                              )
+                              .catch(() =>
+                                setCompareShareNote('Could not generate Proof Card PNG.'),
+                              );
+                          }}
+                        >
+                          Download Proof Card (PNG)
+                        </button>
+                        <button
+                          type="button"
+                          className="pl-btn pl-btn-secondary"
+                          onClick={() => {
+                            const comp = activeReport.comparison;
+                            if (!comp) return;
+                            const md = buildMarkdownPrSummary({
+                              auditModeLabel: 'Local MCP Playwright Verification',
+                              verdictHeadline: `Before/After: ${comp.verdict}`,
+                              verdictSummary: comp.summary,
+                              a11yTreeSummary: comp.a11yTreeDiff?.summary,
+                              siteA: {
+                                label: 'Baseline',
+                                url: comp.baselineRunId,
+                                totalIssueCount:
+                                  comp.resolvedFindings.length + comp.persistingFindings.length,
+                                accessibilityIssueCount: 0,
+                                uxIssueCount: 0,
+                                caughtBeyondCount: comp.resolvedFindings.filter(
+                                  (f) => f.caughtBeyondStaticScanners,
+                                ).length,
+                                responseMs: null,
+                                pageBytes: null,
+                              },
+                              siteB: {
+                                label: 'Candidate',
+                                url: comp.candidateRunId,
+                                totalIssueCount: unifiedFindings.length,
+                                accessibilityIssueCount:
+                                  activeReport.run.accessibilityViolations.length,
+                                uxIssueCount: activeReport.run.heuristicObservations.length,
+                                caughtBeyondCount: unifiedFindings.filter(
+                                  (f) => f.caughtBeyondStaticScanners,
+                                ).length,
+                                responseMs: null,
+                                pageBytes: null,
+                              },
+                              findings: unifiedFindings.slice(0, 8).map((f) => ({
+                                side: 'B' as const,
+                                sideLabel: 'Candidate',
+                                severity: f.severity,
+                                title: f.title,
+                                wcagId: f.wcagCriterion?.id,
+                                wcagTitle: f.wcagCriterion?.title,
+                                wcagUrl: f.wcagCriterion?.url,
+                                fileLine: f.sourceLocation
+                                  ? `${f.sourceLocation.filePath}:${f.sourceLocation.line}`
+                                  : undefined,
+                                codeFix: f.codeFix,
+                                caughtBeyondStaticScanners: f.caughtBeyondStaticScanners,
+                              })),
+                            });
+                            void navigator.clipboard?.writeText(md).catch(() => {});
+                            setCompareShareNote('Copied Markdown PR summary to clipboard.');
+                          }}
+                        >
+                          Copy Markdown PR Summary
+                        </button>
+                        {compareShareNote && (
+                          <span role="status" aria-live="polite" className="pl-ab-helper">
+                            {compareShareNote}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="pl-audit-kpi-strip">
@@ -2326,16 +2542,61 @@ export function AuditDashboard({
                                   </span>
                                 </div>
                                 <div className="pl-audit-shot-grid">
-                                  <ArtifactPreviewFrame
-                                    caption="Before (Baseline)"
-                                    alt={`Before screenshot: ${pair.label}`}
-                                    artifactPath={pair.baselinePath}
-                                  />
-                                  <ArtifactPreviewFrame
-                                    caption="After (Candidate)"
-                                    alt={`After screenshot: ${pair.label}`}
-                                    artifactPath={pair.candidatePath}
-                                  />
+                                  {isServedArtifactImageUrl(pair.baselinePath) ? (
+                                    <PinnedScreenshot
+                                      src={pair.baselinePath}
+                                      alt={`Before screenshot: ${pair.label}`}
+                                      caption="Before (Baseline)"
+                                      pins={(activeReport.comparison?.resolvedFindings ?? [])
+                                        .filter((f) => f.evidence.boundingBox)
+                                        .slice(0, 12)
+                                        .map((f, pinIdx) => ({
+                                          id: `base-${f.id}`,
+                                          pinNumber: pinIdx + 1,
+                                          title: f.title,
+                                          severity: f.severity,
+                                          boundingBox: f.evidence.boundingBox!,
+                                        }))}
+                                      activePinId={activeComparePinId}
+                                      onSelectPin={setActiveComparePinId}
+                                    />
+                                  ) : (
+                                    <ArtifactPreviewFrame
+                                      caption="Before (Baseline)"
+                                      alt={`Before screenshot: ${pair.label}`}
+                                      artifactPath={pair.baselinePath}
+                                    />
+                                  )}
+                                  {isServedArtifactImageUrl(pair.candidatePath) ? (
+                                    <PinnedScreenshot
+                                      src={pair.candidatePath}
+                                      alt={`After screenshot: ${pair.label}`}
+                                      caption="After (Candidate)"
+                                      pins={unifiedFindings
+                                        .filter(
+                                          (f) =>
+                                            f.evidence.boundingBox &&
+                                            f.evidence.route === pair.route &&
+                                            f.evidence.viewport === pair.viewport,
+                                        )
+                                        .slice(0, 12)
+                                        .map((f, pinIdx) => ({
+                                          id: `cand-${f.id}`,
+                                          pinNumber: pinIdx + 1,
+                                          title: f.title,
+                                          severity: f.severity,
+                                          boundingBox: f.evidence.boundingBox!,
+                                        }))}
+                                      activePinId={activeComparePinId}
+                                      onSelectPin={setActiveComparePinId}
+                                    />
+                                  ) : (
+                                    <ArtifactPreviewFrame
+                                      caption="After (Candidate)"
+                                      alt={`After screenshot: ${pair.label}`}
+                                      artifactPath={pair.candidatePath}
+                                    />
+                                  )}
                                 </div>
                               </div>
                             ),

@@ -4,16 +4,24 @@ import {
   ProofLabError,
   sanitizeUrlForReport,
   validateTargetUrl,
+  type A11yTreeSnapshot,
   type AccessibilityFinding,
   type AdapterAuditOutput,
   type AdapterAuditRequest,
+  type FlowStep,
   type HeuristicFinding,
   type TargetPlatformAdapter,
   type TaskScenarioResult,
   type ViewportPerformanceSample,
+  type ViewportPreset,
 } from '@prooflab/core';
 import { ScreenshotManager, sanitizeSlug } from './masking.js';
 import { runAccessibilityProbe } from './probes/accessibilityProbe.js';
+import { captureA11yTreeSnapshot } from './probes/a11yTreeProbe.js';
+import {
+  probeOpenModalOnPage,
+  runBehavioralTrapsProbe,
+} from './probes/behavioralTrapsProbe.js';
 import { runHeuristicsProbe } from './probes/heuristicsProbe.js';
 import {
   collectPerformanceSample,
@@ -64,6 +72,136 @@ async function assertTargetReachable(
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function executeInlineFlowSteps(options: {
+  page: import('playwright-core').Page;
+  steps: FlowStep[];
+  route: string;
+  viewport: ViewportPreset;
+  allowInteractiveTriggers: boolean;
+  screenshotPath?: string;
+}): Promise<{
+  taskResult: TaskScenarioResult;
+  modalFindings: HeuristicFinding[];
+}> {
+  const started = Date.now();
+  const modalFindings: HeuristicFinding[] = [];
+  let completed = 0;
+
+  for (let i = 0; i < options.steps.length; i += 1) {
+    const step = options.steps[i]!;
+    const label =
+      step.description?.trim() ||
+      `${step.action}${step.selector ? ` ${step.selector}` : ''}${step.key ? ` ${step.key}` : ''}`;
+
+    if (step.mutating && !options.allowInteractiveTriggers) {
+      return {
+        taskResult: {
+          scenarioId: `flow-steps-${sanitizeSlug(options.route)}-${sanitizeSlug(options.viewport.name)}`,
+          name: `Inline Flow (${options.steps.length} step${options.steps.length === 1 ? '' : 's'})`,
+          userGoal: 'Execute interactive flow steps',
+          route: options.route,
+          viewport: options.viewport.name,
+          status: 'blocked',
+          durationMs: Math.max(1, Date.now() - started),
+          stepsCompleted: completed,
+          totalSteps: options.steps.length,
+          failedStepIndex: i,
+          failedStepDescription: label,
+          failureReason:
+            'Step marked mutating=true on a non-loopback origin without allowMutations=true.',
+          consoleErrors: [],
+          networkErrors: [],
+          ...(options.screenshotPath ? { screenshotPath: options.screenshotPath } : {}),
+        },
+        modalFindings,
+      };
+    }
+
+    try {
+      switch (step.action) {
+        case 'click': {
+          if (!step.selector) throw new Error('flow click step requires selector');
+          await options.page.locator(step.selector).first().click({ timeout: 5000 });
+          break;
+        }
+        case 'fill': {
+          if (!step.selector) throw new Error('flow fill step requires selector');
+          await options.page.locator(step.selector).first().fill(step.value ?? '', { timeout: 5000 });
+          break;
+        }
+        case 'press': {
+          const key = step.key ?? 'Enter';
+          if (step.selector) {
+            await options.page.locator(step.selector).first().press(key, { timeout: 5000 });
+          } else {
+            await options.page.keyboard.press(key);
+          }
+          break;
+        }
+        case 'openModal': {
+          const sel =
+            step.selector ??
+            '[aria-haspopup="dialog"], [data-modal-trigger], [data-dialog-trigger]';
+          const trapFindings = await probeOpenModalOnPage(
+            options.page,
+            sel,
+            options.route,
+            options.viewport,
+            options.screenshotPath,
+          );
+          modalFindings.push(...trapFindings);
+          break;
+        }
+        case 'expectVisible': {
+          if (!step.selector) throw new Error('flow expectVisible step requires selector');
+          await options.page.locator(step.selector).first().waitFor({ state: 'visible', timeout: 5000 });
+          break;
+        }
+      }
+      completed += 1;
+    } catch (err: unknown) {
+      return {
+        taskResult: {
+          scenarioId: `flow-steps-${sanitizeSlug(options.route)}-${sanitizeSlug(options.viewport.name)}`,
+          name: `Inline Flow (${options.steps.length} step${options.steps.length === 1 ? '' : 's'})`,
+          userGoal: 'Execute interactive flow steps',
+          route: options.route,
+          viewport: options.viewport.name,
+          status: 'failed',
+          durationMs: Math.max(1, Date.now() - started),
+          stepsCompleted: completed,
+          totalSteps: options.steps.length,
+          failedStepIndex: i,
+          failedStepDescription: label,
+          failureReason: err instanceof Error ? err.message : String(err),
+          consoleErrors: [],
+          networkErrors: [],
+          ...(options.screenshotPath ? { screenshotPath: options.screenshotPath } : {}),
+        },
+        modalFindings,
+      };
+    }
+  }
+
+  return {
+    taskResult: {
+      scenarioId: `flow-steps-${sanitizeSlug(options.route)}-${sanitizeSlug(options.viewport.name)}`,
+      name: `Inline Flow (${options.steps.length} step${options.steps.length === 1 ? '' : 's'})`,
+      userGoal: 'Execute interactive flow steps',
+      route: options.route,
+      viewport: options.viewport.name,
+      status: 'passed',
+      durationMs: Math.max(1, Date.now() - started),
+      stepsCompleted: completed,
+      totalSteps: options.steps.length,
+      consoleErrors: [],
+      networkErrors: [],
+      ...(options.screenshotPath ? { screenshotPath: options.screenshotPath } : {}),
+    },
+    modalFindings,
+  };
 }
 
 export function createWebPlaywrightAdapter(): TargetPlatformAdapter {
@@ -159,6 +297,25 @@ export function createWebPlaywrightAdapter(): TargetPlatformAdapter {
         const performanceMeasurements: ViewportPerformanceSample[] = [];
         const heuristicObservations: HeuristicFinding[] = [];
         const automatedTaskChecks: TaskScenarioResult[] = [];
+        const a11yTreeSnapshots: A11yTreeSnapshot[] = [];
+
+        const isOriginLoopback = (() => {
+          try {
+            const parsed = new URL(resolvedOrigin);
+            const host = parsed.hostname.toLowerCase();
+            return (
+              host === '127.0.0.1' ||
+              host === 'localhost' ||
+              host === '::1' ||
+              host === '[::1]' ||
+              host.endsWith('.localhost')
+            );
+          } catch {
+            return false;
+          }
+        })();
+        const allowInteractiveTriggers =
+          isOriginLoopback || request.policy.allowMutations;
 
         // 2. Audit every route x viewport
         for (const route of routesToAudit) {
@@ -232,6 +389,28 @@ export function createWebPlaywrightAdapter(): TargetPlatformAdapter {
                 });
               }
 
+              if (request.spec.checks.a11yTree !== false) {
+                const treeSnapshot = await captureA11yTreeSnapshot(
+                  page,
+                  route,
+                  viewport.name,
+                );
+                a11yTreeSnapshots.push(treeSnapshot);
+              }
+
+              if (request.flowSteps && request.flowSteps.length > 0) {
+                const flowOut = await executeInlineFlowSteps({
+                  page,
+                  steps: request.flowSteps,
+                  route,
+                  viewport,
+                  allowInteractiveTriggers,
+                  screenshotPath,
+                });
+                automatedTaskChecks.push(flowOut.taskResult);
+                heuristicObservations.push(...flowOut.modalFindings);
+              }
+
               const heuristics = await runHeuristicsProbe({
                 page,
                 route,
@@ -240,6 +419,17 @@ export function createWebPlaywrightAdapter(): TargetPlatformAdapter {
                 screenshotPath,
               });
               heuristicObservations.push(...heuristics);
+
+              if (request.spec.checks.behavioralTraps !== false) {
+                const behavioralTraps = await runBehavioralTrapsProbe({
+                  page,
+                  route,
+                  viewport,
+                  screenshotPath,
+                  allowInteractiveTriggers,
+                });
+                heuristicObservations.push(...behavioralTraps);
+              }
 
               const a11y = await runAccessibilityProbe({
                 page,
@@ -297,6 +487,7 @@ export function createWebPlaywrightAdapter(): TargetPlatformAdapter {
           accessibilityViolations,
           performanceMeasurements,
           heuristicObservations,
+          a11yTreeSnapshots,
           artifacts: screenshotManager.getArtifacts(),
           browserName: 'chromium',
           browserVersion,

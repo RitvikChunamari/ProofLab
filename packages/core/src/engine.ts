@@ -7,14 +7,22 @@ import {
   PROOFLAB_V2_SCHEMA_VERSION,
   ProofLabError,
   createDefaultEpistemicDisclosure,
+  type A11yTreeSnapshot,
   type AuditRunResult,
   type AuditSpec,
   type EvidenceBucket,
+  type FlowStep,
   type ProjectInspection,
   type RunComparison,
   type Severity,
   type UnifiedFinding,
+  type ViewportPerformanceSample,
 } from './types/audit.js';
+import {
+  buildWorkspaceSourceIndex,
+  mapFindingToSource,
+} from './mapper/sourceMapper.js';
+import { lookupWcagAndFix } from './mapper/wcagCatalog.js';
 import { AdapterRegistry } from './adapters/registry.js';
 import type {
   SupportedPlatformKind,
@@ -67,6 +75,44 @@ export interface RunUxAuditInput {
   allowedOrigins?: string[];
   maxRunDurationMs?: number;
   userConfigPath?: string;
+  flowSteps?: FlowStep[];
+}
+
+export interface AuditFlowInput {
+  projectRoot: string;
+  targetUrl?: string;
+  staticDir?: string;
+  route?: string;
+  userGoal?: string;
+  steps?: FlowStep[];
+  includeMobile?: boolean;
+  includeLighthouse?: boolean;
+  allowMutations?: boolean;
+  allowedOrigins?: string[];
+  maxRunDurationMs?: number;
+  userConfigPath?: string;
+}
+
+export interface AuditFlowOutput {
+  schemaVersion: typeof PROOFLAB_V2_SCHEMA_VERSION;
+  runId: string;
+  specId: string;
+  targetOrigin: string;
+  frameworkDetected: AuditRunResult['target']['frameworkDetected'];
+  routesAudited: string[];
+  epistemic: AuditRunResult['epistemic'];
+  summary: {
+    totalFindings: number;
+    caughtBeyondStaticScannersCount: number;
+    accessibilityViolationsCount: number;
+    behavioralAndHeuristicCount: number;
+    automatedTaskChecksCount: number;
+    a11yUnlabeledTotal: number;
+  };
+  findings: UnifiedFinding[];
+  a11yTreeSnapshots: A11yTreeSnapshot[];
+  performanceMeasurements: ViewportPerformanceSample[];
+  artifacts: AuditRunResult['artifacts'];
 }
 
 export interface GetFindingsInput {
@@ -254,6 +300,55 @@ export class ProofLabEngine {
       frameworkDetected: inspection.framework,
       projectName: inspection.projectName,
       browserExecutablePath: config.user.browserExecutablePath,
+      ...(input.flowSteps && input.flowSteps.length > 0
+        ? { flowSteps: input.flowSteps }
+        : {}),
+    });
+
+    const sourceIndex = await buildWorkspaceSourceIndex(resolvedRoot);
+
+    const enrichedAccessibility = adapterOutput.accessibilityViolations.map((v) => {
+      const catalog = lookupWcagAndFix(v.ruleId, {
+        selector: v.selectors[0],
+        help: v.help,
+      });
+      const sourceLocation =
+        v.sourceLocation ??
+        mapFindingToSource(sourceIndex, {
+          selector: v.selectors[0],
+          htmlSnippet: v.htmlSnippets[0],
+        });
+      return {
+        ...v,
+        wcagCriterion: v.wcagCriterion ?? catalog.wcagCriterion,
+        codeFix: v.codeFix ?? catalog.codeFix,
+        ...(sourceLocation ? { sourceLocation } : {}),
+      };
+    });
+
+    const enrichedHeuristics = adapterOutput.heuristicObservations.map((h) => {
+      const catalog = lookupWcagAndFix(h.ruleId, {
+        selector: h.selector,
+        measuredValue: h.measuredValue,
+        suggestedFix: h.suggestedFix,
+      });
+      const textHints: string[] = [];
+      if (h.ruleId === 'contradictory_copy_claim' && h.measuredValue) {
+        const matches = h.measuredValue.match(/\d+\s*%/g);
+        if (matches) textHints.push(...matches);
+      }
+      const sourceLocation =
+        h.sourceLocation ??
+        mapFindingToSource(sourceIndex, {
+          selector: h.selector,
+          textHints,
+        });
+      return {
+        ...h,
+        wcagCriterion: h.wcagCriterion ?? catalog.wcagCriterion,
+        codeFix: h.codeFix ?? catalog.codeFix,
+        ...(sourceLocation ? { sourceLocation } : {}),
+      };
     });
 
     const rawRun: AuditRunResult = {
@@ -275,9 +370,12 @@ export class ProofLabEngine {
       },
       epistemic: createDefaultEpistemicDisclosure(),
       automatedTaskChecks: adapterOutput.automatedTaskChecks,
-      accessibilityViolations: adapterOutput.accessibilityViolations,
+      accessibilityViolations: enrichedAccessibility,
       performanceMeasurements: adapterOutput.performanceMeasurements,
-      heuristicObservations: adapterOutput.heuristicObservations,
+      heuristicObservations: enrichedHeuristics,
+      ...(adapterOutput.a11yTreeSnapshots
+        ? { a11yTreeSnapshots: adapterOutput.a11yTreeSnapshots }
+        : {}),
       humanUsabilityEvidence: {
         status: 'none_recorded',
         sessionCount: 0,
@@ -487,6 +585,106 @@ export class ProofLabEngine {
       findingsA,
       findingsB,
       comparison,
+    };
+  }
+
+  /**
+   * Single-call fused audit (`audit_flow`): navigates to targetUrl or staticDir,
+   * optionally replays lightweight UI steps (click, fill, press, openModal, expectVisible),
+   * and returns prioritized WCAG 2.2 findings with file:line source locations, copy-paste fixes,
+   * interactive behavioral traps, bounding boxes, and compact A11y tree snapshots in one call.
+   */
+  async auditFlow(input: AuditFlowInput): Promise<AuditFlowOutput> {
+    const resolvedRoot = path.resolve(input.projectRoot);
+    const inspection = await inspectProject({
+      projectRoot: resolvedRoot,
+      probeServer: false,
+    });
+    const config = await loadProofLabConfig(resolvedRoot, {
+      userConfigPath: input.userConfigPath,
+    });
+
+    const route = input.route?.trim() || '/';
+    const userGoal =
+      input.userGoal?.trim() ||
+      inspection.suggestedUserGoals[0] ||
+      'Complete primary interface workflow reliably with keyboard and pointer';
+
+    const viewports =
+      input.includeMobile === false
+        ? [{ name: 'desktop-1440', width: 1440, height: 900, isMobile: false }]
+        : [
+            { name: 'desktop-1440', width: 1440, height: 900, isMobile: false },
+            { name: 'mobile-375', width: 375, height: 812, isMobile: true },
+          ];
+
+    const flowHash = crypto
+      .createHash('sha256')
+      .update(`${resolvedRoot}::${input.targetUrl ?? ''}::${input.staticDir ?? ''}::${route}::${userGoal}`)
+      .digest('hex')
+      .slice(0, 10);
+
+    const run = await this.runUxAudit({
+      projectRoot: resolvedRoot,
+      targetUrl: input.targetUrl ?? config.project.defaultTargetUrl,
+      staticDir: input.staticDir ?? config.project.staticDir,
+      includeLighthouse: input.includeLighthouse,
+      allowMutations: input.allowMutations,
+      allowedOrigins: input.allowedOrigins,
+      maxRunDurationMs: input.maxRunDurationMs ?? 60_000,
+      userConfigPath: input.userConfigPath,
+      flowSteps: input.steps,
+      inlineSpec: {
+        specId: `flow-${flowHash}`,
+        title: `Fused Flow Audit — ${inspection.projectName} (${route})`,
+        targetUrl: input.targetUrl ?? config.project.defaultTargetUrl,
+        staticDir: input.staticDir ?? config.project.staticDir,
+        userGoals: [userGoal],
+        routes: [route],
+        viewports,
+        checks: {
+          accessibility: true,
+          responsive: true,
+          keyboard: true,
+          reducedMotion: true,
+          behavioralTraps: true,
+          a11yTree: true,
+          performance: true,
+          includeLighthouse: input.includeLighthouse ?? false,
+          screenshots: true,
+        },
+      },
+    });
+
+    const findings = extractUnifiedFindings(run);
+    const a11yTreeSnapshots = run.a11yTreeSnapshots ?? [];
+    const a11yUnlabeledTotal = a11yTreeSnapshots.reduce(
+      (sum, snap) => sum + snap.unlabeledCount,
+      0,
+    );
+
+    return {
+      schemaVersion: PROOFLAB_V2_SCHEMA_VERSION,
+      runId: run.runId,
+      specId: run.specId,
+      targetOrigin: run.target.origin,
+      frameworkDetected: run.target.frameworkDetected,
+      routesAudited: run.target.routesAudited,
+      epistemic: run.epistemic,
+      summary: {
+        totalFindings: findings.length,
+        caughtBeyondStaticScannersCount: findings.filter(
+          (f) => f.caughtBeyondStaticScanners === true,
+        ).length,
+        accessibilityViolationsCount: run.accessibilityViolations.length,
+        behavioralAndHeuristicCount: run.heuristicObservations.length,
+        automatedTaskChecksCount: run.automatedTaskChecks.length,
+        a11yUnlabeledTotal,
+      },
+      findings,
+      a11yTreeSnapshots,
+      performanceMeasurements: run.performanceMeasurements,
+      artifacts: run.artifacts,
     };
   }
 }

@@ -12,6 +12,7 @@ import {
   PROOFLAB_TIMING_NOISE_FLOOR_MS,
 } from '../shared/timing.js';
 import { extractUnifiedFindings } from '../explainer/plainLanguage.js';
+import { computeA11yTreeDiff } from './a11yTreeDiff.js';
 
 export interface CompareRunsOptions {
   timingNoiseFloorMs?: number;
@@ -139,6 +140,10 @@ export function compareRuns(
     }
   }
   const screenshotPairs = Array.from(screenshotMap.values());
+  const a11yTreeDiff = computeA11yTreeDiff(
+    baseline.a11yTreeSnapshots,
+    candidate.a11yTreeSnapshots,
+  );
 
   // Determine honest overall verdict
   const fixedTasks = taskDeltas.filter((t) => t.change === 'fixed').length;
@@ -203,6 +208,7 @@ export function compareRuns(
     taskDeltas,
     performanceDeltas,
     screenshotPairs,
+    ...(a11yTreeDiff ? { a11yTreeDiff } : {}),
     summary,
     epistemicNote:
       'Comparison reflects automated browser, accessibility, heuristic, and lab performance checks only. It does not substitute for human usability participant testing.',

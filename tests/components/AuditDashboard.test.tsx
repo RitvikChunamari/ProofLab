@@ -634,4 +634,142 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
       }),
     ).toBeDisabled();
   });
+
+  it('renders ProofLab 3.0 clickable screenshot pins, Proof Card / Markdown PR copy, and isolated Human Click Test tab', async () => {
+    const user = userEvent.setup();
+    const sentinelV1 = JSON.stringify([]);
+    window.localStorage.setItem(PROOFLAB_STORAGE_KEY, sentinelV1);
+
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      configurable: true,
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/prooflab/audits') {
+        return new Response(
+          JSON.stringify({ schemaVersion: '2.0', mode: 'public-edge', runs: [] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/prooflab/audit-ab') {
+        return new Response(
+          JSON.stringify({
+            schemaVersion: '2.0',
+            auditMode: 'local-playwright',
+            auditModeLabel: 'Full Real-Browser Audit (Playwright + Axe WCAG 2.2 AA)',
+            comparedAtIso: '2026-12-01T01:00:00Z',
+            verdict: 'B_FEWER_ISSUES',
+            verdictHeadline: 'Version B has fewer issues (0 vs. 1)',
+            verdictSummary: 'Version B resolved the modal keyboard trap.',
+            epistemicNote: 'Automated browser checks only.',
+            a11yTreeDiff: {
+              added: [],
+              removed: [],
+              newlyUnlabeled: [],
+              fixedLabels: [{ role: 'button', name: 'Close', viewport: 'desktop-1440' }],
+              summary: 'A11y tree diff: +0 added, -0 removed, 1 fixed.',
+            },
+            siteA: {
+              label: 'Version A',
+              url: 'http://127.0.0.1:3000',
+              screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22/%3E',
+              responseMs: 120,
+              pageBytes: 12000,
+              accessibilityIssueCount: 0,
+              uxIssueCount: 1,
+              caughtBeyondStaticScannersCount: 1,
+              totalIssueCount: 1,
+              highlights: ['1 modal trap caught beyond Axe'],
+              findings: [
+                {
+                  id: 'trap-1',
+                  ruleId: 'modal_escape_broken',
+                  severity: 'critical',
+                  category: 'clarity',
+                  title: 'Modal cannot be dismissed with Escape',
+                  whyItMatters: 'Keyboard users are trapped inside the dialog.',
+                  howToFix: 'Close the modal when Escape is pressed.',
+                  caughtBeyondStaticScanners: true,
+                  boundingBox: { xPct: 30, yPct: 40, wPct: 20, hPct: 10 },
+                  sourceLocation: {
+                    filePath: 'src/Modal.tsx',
+                    line: 42,
+                    matchReason: 'id selector match',
+                  },
+                  wcagCriterion: {
+                    id: '2.1.2',
+                    title: 'No Keyboard Trap',
+                    level: 'A',
+                    url: 'https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html',
+                  },
+                  codeFix: 'window.addEventListener("keydown", closeOnEscape);',
+                },
+              ],
+            },
+            siteB: {
+              label: 'Version B',
+              url: 'http://127.0.0.1:3001',
+              screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22/%3E',
+              responseMs: 110,
+              pageBytes: 11800,
+              accessibilityIssueCount: 0,
+              uxIssueCount: 0,
+              caughtBeyondStaticScannersCount: 0,
+              totalIssueCount: 0,
+              highlights: ['0 automated issues detected'],
+              findings: [],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+
+    render(<AuditDashboard />);
+
+    await user.click(screen.getByRole('button', { name: /Try Example Links/i }));
+    await user.click(screen.getByRole('button', { name: /Compare Version A vs\. B/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Version B has fewer issues/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('ab-pinned-screenshots')).toBeInTheDocument();
+    expect(screen.getByText(/Caught Beyond Lighthouse\/Axe/i)).toBeInTheDocument();
+    expect(screen.getByText(/src\/Modal\.tsx:42/i)).toBeInTheDocument();
+    expect(screen.getByText(/WCAG 2\.2 · 2\.1\.2/i)).toBeInTheDocument();
+
+    // Click screenshot Pin #1 and verify matching card highlights
+    const pin1 = screen.getByTestId('screenshot-pin-1');
+    await user.click(pin1);
+    expect(pin1).toHaveAttribute('aria-pressed', 'true');
+
+    // Copy Markdown PR Summary
+    await user.click(
+      screen.getByRole('button', { name: /Copy Markdown PR Summary/i }),
+    );
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    expect(String(writeTextSpy.mock.calls[0]?.[0])).toContain('Caught Beyond Lighthouse/Axe');
+    expect(String(writeTextSpy.mock.calls[0]?.[0])).toContain('src/Modal.tsx:42');
+
+    // Switch to 3rd tab ("Ask Real People (Click Test)") and run demo click test
+    await user.click(
+      screen.getByRole('tab', { name: /Ask Real People \(Click Test\)/i }),
+    );
+    await user.click(screen.getByRole('button', { name: /Try Demo Mockups/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Run Blinded Click Test Now/i }),
+    );
+
+    await user.click(screen.getByTestId('click-stage-surface-stage_1'));
+    await user.click(screen.getByTestId('click-stage-surface-stage_2'));
+
+    expect(await screen.findByTestId('human-click-results')).toBeInTheDocument();
+    expect(screen.getByText(/Real Human Evidence \(N=1\)/i)).toBeInTheDocument();
+    // Sacred v1 store stayed 100% untouched!
+    expect(window.localStorage.getItem(PROOFLAB_STORAGE_KEY)).toBe(sentinelV1);
+  });
 });

@@ -9,6 +9,7 @@ import type {
   ViewportPreset,
 } from '@prooflab/core';
 import { sanitizeSlug } from '../masking.js';
+import { measureSelectorsBoundingBoxPct } from './boundingBox.js';
 
 export interface AccessibilityProbeInput {
   page: Page;
@@ -148,14 +149,26 @@ async function runKeyboardFocusProbe(
       };
 
       const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
       const isInteractive = el.matches(
         'button, a[href], input, select, textarea, [tabindex], [role="button"], [role="link"]',
       );
+      const isIntentionalSkipLink =
+        (el.textContent ?? '').toLowerCase().includes('skip to') ||
+        el.classList.contains('sr-only') ||
+        el.classList.contains('pl-sr-only');
+      const isHiddenOrZeroSize =
+        !isIntentionalSkipLink &&
+        (cs.visibility === 'hidden' ||
+          Number.parseFloat(cs.opacity) === 0 ||
+          rect.width <= 1 ||
+          rect.height <= 1);
 
       return {
         selector: buildSelector(el),
         tagName: el.tagName.toLowerCase(),
         isInteractive,
+        isHiddenOrZeroSize,
         outlineStyle: cs.outlineStyle,
         outlineWidth: cs.outlineWidth,
         boxShadow: cs.boxShadow,
@@ -178,10 +191,12 @@ async function runKeyboardFocusProbe(
     if (focusInfo.selector === lastSelector) {
       consecutiveSame += 1;
       if (consecutiveSame >= 2 && visibleInteractiveCount >= 2) {
+        const boxes = await measureSelectorsBoundingBoxPct(page, [focusInfo.selector]);
         findings.push({
           id: `heuristic-focus-trap-${routeSlug}-${viewportSlug}-${sanitizeSlug(focusInfo.selector)}`,
           ruleId: 'keyboard_focus_trap',
           severity: 'critical',
+          caughtBeyondStaticScanners: true,
           title: `Keyboard focus trapped on ${focusInfo.selector}`,
           route,
           viewport: viewport.name,
@@ -192,6 +207,7 @@ async function runKeyboardFocusProbe(
             'Keyboard-only users cannot reach subsequent controls on the page without reloading or leaving the site.',
           suggestedFix:
             'Remove keydown handlers that swallow Tab navigation or ensure modal focus traps provide an Escape/close exit.',
+          ...(boxes[focusInfo.selector] ? { boundingBox: boxes[focusInfo.selector] } : {}),
           ...(screenshotPath ? { screenshotPath } : {}),
         });
         break;
@@ -201,6 +217,27 @@ async function runKeyboardFocusProbe(
     }
     lastSelector = focusInfo.selector;
     seenSelectors.add(focusInfo.selector);
+
+    if (focusInfo.isHiddenOrZeroSize && !flaggedSelectors.has(`hidden::${focusInfo.selector}`)) {
+      flaggedSelectors.add(`hidden::${focusInfo.selector}`);
+      findings.push({
+        id: `trap-hidden-focus-${routeSlug}-${viewportSlug}-${sanitizeSlug(focusInfo.selector)}`,
+        ruleId: 'hidden_focus_trap',
+        severity: 'serious',
+        caughtBeyondStaticScanners: true,
+        title: `Keyboard Tab landed on invisible or zero-size element (${focusInfo.selector})`,
+        route,
+        viewport: viewport.name,
+        selector: focusInfo.selector,
+        measuredValue: 'Tab focus invisibly trapped on hidden/0px element',
+        description: `Pressing Tab on ${route} (${viewport.name}) moved focus onto "${focusInfo.selector}", which renders hidden or <= 1px wide/tall.`,
+        userImpact:
+          'Keyboard users lose focus altogether because pressing Tab activates an invisible element instead of visible UI.',
+        suggestedFix:
+          'Add hidden or display: none / inert on collapsed or off-screen containers so inactive controls leave the Tab order.',
+        ...(screenshotPath ? { screenshotPath } : {}),
+      });
+    }
 
     const outlineWidthPx = Number.parseFloat(focusInfo.outlineWidth) || 0;
     const missingOutline =
@@ -215,10 +252,12 @@ async function runKeyboardFocusProbe(
       !flaggedSelectors.has(focusInfo.selector)
     ) {
       flaggedSelectors.add(focusInfo.selector);
+      const boxes = await measureSelectorsBoundingBoxPct(page, [focusInfo.selector]);
       findings.push({
         id: `heuristic-missing-focus-${routeSlug}-${viewportSlug}-${sanitizeSlug(focusInfo.selector)}`,
         ruleId: 'missing_focus_indicator',
         severity: 'serious',
+        caughtBeyondStaticScanners: true,
         title: `Interactive element lacks a visible keyboard focus ring (${focusInfo.selector})`,
         route,
         viewport: viewport.name,
@@ -229,6 +268,7 @@ async function runKeyboardFocusProbe(
           'Keyboard users lose track of which control is currently focused while tabbing through the interface.',
         suggestedFix:
           'Restore a high-contrast :focus-visible outline (at least 2px solid with >= 3:1 contrast) or visible box-shadow ring instead of setting outline: none.',
+        ...(boxes[focusInfo.selector] ? { boundingBox: boxes[focusInfo.selector] } : {}),
         ...(screenshotPath ? { screenshotPath } : {}),
       });
     }
@@ -404,6 +444,14 @@ export async function runAccessibilityProbe(
       .withTags(AXE_WCAG_TAGS)
       .analyze();
 
+    const primarySelectors = axeResults.violations
+      .map((v) => v.nodes[0]?.target.map((part) => String(part)).join(' ') ?? '')
+      .filter((s) => s.length > 0);
+    const axeBoxes = await measureSelectorsBoundingBoxPct(
+      input.page,
+      primarySelectors,
+    );
+
     for (const violation of axeResults.violations) {
       const selectors = violation.nodes
         .map((node) => node.target.map((part) => String(part)).join(' '))
@@ -411,6 +459,7 @@ export async function runAccessibilityProbe(
       const htmlSnippets = violation.nodes
         .map((node) => sanitizeHtmlSnippet(node.html, input.redactor))
         .slice(0, 10);
+      const firstSel = selectors[0];
 
       accessibilityViolations.push({
         id: `axe-${violation.id}-${routeSlug}-${viewportSlug}`,
@@ -424,6 +473,7 @@ export async function runAccessibilityProbe(
         viewport: input.viewport.name,
         selectors,
         htmlSnippets,
+        ...(firstSel && axeBoxes[firstSel] ? { boundingBox: axeBoxes[firstSel] } : {}),
         ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
       });
     }

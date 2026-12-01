@@ -33,6 +33,7 @@ import { AbandonDialog } from './components/AbandonDialog';
 import { IntermissionScreen } from './components/IntermissionScreen';
 import { ResultsDashboard } from './components/ResultsDashboard';
 import { AuditDashboard } from './components/AuditDashboard';
+import { ClickTestRunner } from './components/ClickTestRunner';
 
 function createUniqueId(prefix: string): string {
   if (
@@ -89,6 +90,21 @@ function readInitialAuditsOpen(): boolean {
       return (
         window.location.pathname === '/audits' ||
         params.get('view') === 'audits'
+      );
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function readInitialClickTestOpen(): boolean {
+  try {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return (
+        window.location.pathname === '/click-test' ||
+        params.get('view') === 'click-test'
       );
     }
   } catch {
@@ -161,6 +177,7 @@ export function App(): React.JSX.Element {
     readInitialPresentationOpen,
   );
   const [auditsOpen, setAuditsOpen] = useState(readInitialAuditsOpen);
+  const [clickTestOpen, setClickTestOpen] = useState(readInitialClickTestOpen);
   const [lastSharedSubmission, setLastSharedSubmission] =
     useState<SharedSubmissionResult | null>(null);
 
@@ -224,13 +241,15 @@ export function App(): React.JSX.Element {
       return;
     }
 
-    const targetPath = auditsOpen
-      ? '/audits'
-      : presentationOpen
-        ? '/presentation'
-        : state.phase === 'completed_review'
-          ? '/results'
-          : '/';
+    const targetPath = clickTestOpen
+      ? '/click-test'
+      : auditsOpen
+        ? '/audits'
+        : presentationOpen
+          ? '/presentation'
+          : state.phase === 'completed_review'
+            ? '/results'
+            : '/';
 
     if (handlingPopstateRef.current) {
       handlingPopstateRef.current = false;
@@ -238,10 +257,10 @@ export function App(): React.JSX.Element {
     }
 
     if (window.location.pathname !== targetPath) {
-      const targetUrl = `${targetPath}${window.location.search}`;
+      const targetUrl = `${targetPath}${window.location.search}${targetPath === '/click-test' ? window.location.hash : ''}`;
       window.history.pushState({}, '', targetUrl);
     }
-  }, [state.phase, presentationOpen, auditsOpen]);
+  }, [state.phase, presentationOpen, auditsOpen, clickTestOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -255,19 +274,27 @@ export function App(): React.JSX.Element {
       handlingPopstateRef.current = true;
       const params = new URLSearchParams(window.location.search);
       const path = window.location.pathname;
-      if (path === '/audits' || params.get('view') === 'audits') {
+      if (path === '/click-test' || params.get('view') === 'click-test') {
+        setPresentationOpen(false);
+        setAuditsOpen(false);
+        setClickTestOpen(true);
+      } else if (path === '/audits' || params.get('view') === 'audits') {
+        setClickTestOpen(false);
         setPresentationOpen(false);
         setAuditsOpen(true);
       } else if (path === '/presentation' || params.get('view') === 'presentation') {
         if (!isInProtocolPhase(state.phase)) {
+          setClickTestOpen(false);
           setAuditsOpen(false);
           setPresentationOpen(true);
         }
       } else if (path === '/results' || params.get('view') === 'results') {
+        setClickTestOpen(false);
         setAuditsOpen(false);
         setPresentationOpen(false);
         dispatch({ type: 'VIEW_RESULTS' });
       } else {
+        setClickTestOpen(false);
         setAuditsOpen(false);
         setPresentationOpen(false);
         dispatch({ type: 'RETURN_OVERVIEW' });
@@ -279,6 +306,7 @@ export function App(): React.JSX.Element {
   }, [state.phase]);
 
   function handleStartExperiment() {
+    setClickTestOpen(false);
     setAuditsOpen(false);
     setPresentationOpen(false);
     dispatch({ type: 'START_STUDY' });
@@ -288,6 +316,7 @@ export function App(): React.JSX.Element {
     if (isRunningExperimentPhase(state.phase)) {
       return;
     }
+    setClickTestOpen(false);
     setAuditsOpen(false);
     setPresentationOpen(false);
     dispatch({ type: 'RETURN_OVERVIEW' });
@@ -297,6 +326,7 @@ export function App(): React.JSX.Element {
     if (isInProtocolPhase(state.phase)) {
       return;
     }
+    setClickTestOpen(false);
     setAuditsOpen(false);
     setPresentationOpen(true);
   }
@@ -305,6 +335,7 @@ export function App(): React.JSX.Element {
     if (isRunningExperimentPhase(state.phase)) {
       return;
     }
+    setClickTestOpen(false);
     setPresentationOpen(false);
     setAuditsOpen(true);
   }
@@ -313,6 +344,7 @@ export function App(): React.JSX.Element {
     if (isRunningExperimentPhase(state.phase)) {
       return;
     }
+    setClickTestOpen(false);
     setAuditsOpen(false);
     setPresentationOpen(false);
     dispatch({ type: 'VIEW_RESULTS' });
@@ -362,12 +394,12 @@ export function App(): React.JSX.Element {
   }
 
   const protocolStepMeta =
-    !presentationOpen && !auditsOpen
+    !presentationOpen && !auditsOpen && !clickTestOpen
       ? getProtocolStepMeta(state.phase, state.stageDraft?.blindedLabel)
       : null;
   const abandonModalActive = Boolean(state.abandonDialogOpen && state.stageDraft);
   const isLandingOverview =
-    !presentationOpen && !auditsOpen && state.phase === 'idle';
+    !presentationOpen && !auditsOpen && !clickTestOpen && state.phase === 'idle';
 
   return (
     <div
@@ -398,7 +430,7 @@ export function App(): React.JSX.Element {
         inert={abandonModalActive || undefined}
         aria-hidden={abandonModalActive || undefined}
       >
-        {!auditsOpen &&
+        {!auditsOpen && !clickTestOpen &&
           (isLandingOverview ? (
             <div className="pl-container">
               <StorageBanner
@@ -426,14 +458,21 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
-        {auditsOpen && (
+        {clickTestOpen && (
+          <ClickTestRunner
+            onOpenAudits={handleViewAudits}
+            onReturnOverview={handleReturnOverview}
+          />
+        )}
+
+        {!clickTestOpen && auditsOpen && (
           <AuditDashboard
             onReturnOverview={handleReturnOverview}
             onViewHumanResults={handleViewResults}
           />
         )}
 
-        {!auditsOpen && presentationOpen && (
+        {!clickTestOpen && !auditsOpen && presentationOpen && (
           <PresentationScreen
             sessionCount={sessions.length}
             onStartExperiment={handleStartExperiment}
@@ -455,14 +494,14 @@ export function App(): React.JSX.Element {
           />
         )}
 
-        {!auditsOpen && !presentationOpen && state.phase === 'briefing' && (
+        {!clickTestOpen && !auditsOpen && !presentationOpen && state.phase === 'briefing' && (
           <BriefingScreen
             showProgress={false}
             onContinue={handleAcceptBriefing}
           />
         )}
 
-        {!auditsOpen &&
+        {!clickTestOpen && !auditsOpen &&
           !presentationOpen &&
           (state.phase === 'stage_1_ready' ||
             state.phase === 'stage_1_running' ||
@@ -508,7 +547,7 @@ export function App(): React.JSX.Element {
             />
           )}
 
-        {!auditsOpen && !presentationOpen && state.phase === 'intermission' && (
+        {!clickTestOpen && !auditsOpen && !presentationOpen && state.phase === 'intermission' && (
           <IntermissionScreen
             stage1Status={state.stage1Result?.status}
             showProgress={false}
@@ -516,7 +555,7 @@ export function App(): React.JSX.Element {
           />
         )}
 
-        {!auditsOpen &&
+        {!clickTestOpen && !auditsOpen &&
           !presentationOpen &&
           state.phase === 'completed_review' && (
             <ResultsDashboard

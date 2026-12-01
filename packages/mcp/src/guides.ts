@@ -1,12 +1,16 @@
-export const PROOFLAB_WORKFLOW_GUIDE = `# ProofLab 2.0 — Universal Agent UX Audit Workflow
+export const PROOFLAB_WORKFLOW_GUIDE = `# ProofLab 3.0 — Universal Agent UX Audit Workflow
 
 ProofLab is a local-first automated UX testing engine. It works identically across Codex, Claude Code, Google Antigravity, OpenCode, Cursor, VS Code Copilot, Windsurf, Gemini CLI, Cline/Roo Code, and CLI fallback.
 
-## Standard 7-Step Workflow
+## Fast Path: Single-Call Fused Audit
+- **\`audit_flow\`** — Navigate to your local server or static directory, optionally run lightweight interaction steps (\`click\`, \`fill\`, \`press\`, \`openModal\`, \`expectVisible\`), and capture Axe WCAG 2.2 AA violations, Interactive Behavioral Traps (modal focus traps, hover-only controls, unreachable Tab targets, contradictory offers), desktop/mobile layout checks, A11y tree snapshot, normalized screenshot bounding boxes, and read-only \`file:line\` code fixes in ONE tool turn.
+- **\`compare_ab_urls\`** — Audit two URLs (Version A vs. B) side-by-side with full behavioral traps, A11y tree diff (\`added\`, \`removed\`, \`newlyUnlabeled\`, \`fixedLabels\`), bounding boxes, and \`file:line\` fixes.
+
+## Full Repeatable 7-Step Workflow
 1. **Inspect** — Call \`inspect_project\` (read-only) to detect framework, routes, static HTML entry points, and running dev-server reachability.
 2. **Design Spec** — Call \`create_test_spec\` with concrete user goals, routes, viewports (\`desktop-1440\`, \`tablet-768\`, \`mobile-375\`, \`mobile-320\`), and optional BDD task scenarios.
 3. **Run Audit** — Call \`run_ux_audit\` using the \`specId\` (for repeatable before/after comparison).
-4. **Retrieve Findings** — Call \`get_findings\` to inspect prioritized plain-language issues, affected routes/viewports/selectors, and minimal suggested fixes.
+4. **Retrieve Findings** — Call \`get_findings\` to inspect prioritized plain-language issues, WCAG 2.2 criteria, \`file:line\` candidates, and minimal suggested code fixes.
 5. **Approval Gate (Mandatory)** — Present concrete findings and proposed minimal code changes to the user. **NEVER edit target project source files before explicit user approval.** ProofLab tools never edit target source code directly.
 6. **Verify Fix** — After the user approves and edits are applied, call \`run_ux_audit\` with the **exact same \`specId\`**, then call \`compare_runs(baselineRunId, candidateRunId)\`.
 7. **Export Report** — Call \`export_report\` (\`json\`, \`markdown\`, or \`html\`) to save redacted evidence under \`.prooflab/reports/\`.

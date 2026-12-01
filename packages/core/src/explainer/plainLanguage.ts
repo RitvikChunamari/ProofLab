@@ -4,6 +4,7 @@ import type {
   Severity,
   UnifiedFinding,
 } from '../types/audit.js';
+import { lookupWcagAndFix } from '../mapper/wcagCatalog.js';
 
 const SEVERITY_RANK: Record<Severity, number> = {
   critical: 0,
@@ -79,6 +80,13 @@ export function extractUnifiedFindings(
       viewport: task.viewport,
       selector: task.scenarioId,
     });
+    const taskCatalog = lookupWcagAndFix(ruleId, {
+      selector,
+      suggestedFix:
+        task.consoleErrors.length > 0
+          ? `Fix the runtime error ("${task.consoleErrors[0]}") and verify that step "${selector}" advances the interface cleanly with visible user feedback.`
+          : `Inspect step "${selector}" on ${task.route} to ensure the control is reachable, enabled, and updates the UI state or shows clear validation feedback.`,
+    });
     findings.push({
       id: `finding-task-${task.scenarioId}`,
       fingerprint,
@@ -92,6 +100,8 @@ export function extractUnifiedFindings(
         task.consoleErrors.length > 0
           ? `Fix the runtime error ("${task.consoleErrors[0]}") and verify that step "${selector}" advances the interface cleanly with visible user feedback.`
           : `Inspect step "${selector}" on ${task.route} to ensure the control is reachable, enabled, and updates the UI state or shows clear validation feedback.`,
+      wcagCriterion: taskCatalog.wcagCriterion,
+      codeFix: taskCatalog.codeFix,
       evidence: {
         route: task.route,
         viewport: task.viewport,
@@ -111,6 +121,10 @@ export function extractUnifiedFindings(
       viewport: violation.viewport,
       selector: primarySelector,
     });
+    const a11yCatalog = lookupWcagAndFix(violation.ruleId, {
+      selector: primarySelector,
+      help: violation.help,
+    });
     findings.push({
       id: violation.id,
       fingerprint,
@@ -122,6 +136,9 @@ export function extractUnifiedFindings(
       userImpact:
         'Screen-reader, keyboard, or low-vision users may be unable to identify or operate this control reliably.',
       suggestedFix: suggestFixForAxeRule(violation.ruleId, violation.help),
+      wcagCriterion: violation.wcagCriterion ?? a11yCatalog.wcagCriterion,
+      ...(violation.sourceLocation ? { sourceLocation: violation.sourceLocation } : {}),
+      codeFix: violation.codeFix ?? a11yCatalog.codeFix,
       evidence: {
         route: violation.route,
         viewport: violation.viewport,
@@ -130,11 +147,12 @@ export function extractUnifiedFindings(
           ? { screenshotPath: violation.screenshotPath }
           : {}),
         ...(violation.helpUrl ? { helpUrl: violation.helpUrl } : {}),
+        ...(violation.boundingBox ? { boundingBox: violation.boundingBox } : {}),
       },
     });
   }
 
-  // 3. Heuristic UX observations (overflow, unlabelled controls, tap targets, dead clicks, keyboard/focus)
+  // 3. Heuristic UX observations (overflow, unlabelled controls, tap targets, dead clicks, keyboard/focus, behavioral traps)
   for (const h of run.heuristicObservations) {
     const fingerprint = buildFindingFingerprint({
       bucket: 'heuristic_ux_observations',
@@ -142,6 +160,11 @@ export function extractUnifiedFindings(
       route: h.route,
       viewport: h.viewport,
       selector: h.selector,
+    });
+    const heuristicCatalog = lookupWcagAndFix(h.ruleId, {
+      selector: h.selector,
+      measuredValue: h.measuredValue,
+      suggestedFix: h.suggestedFix,
     });
     findings.push({
       id: h.id,
@@ -153,12 +176,19 @@ export function extractUnifiedFindings(
       plainLanguageSummary: h.description,
       userImpact: h.userImpact,
       suggestedFix: h.suggestedFix,
+      ...(h.caughtBeyondStaticScanners !== undefined
+        ? { caughtBeyondStaticScanners: h.caughtBeyondStaticScanners }
+        : {}),
+      wcagCriterion: h.wcagCriterion ?? heuristicCatalog.wcagCriterion,
+      ...(h.sourceLocation ? { sourceLocation: h.sourceLocation } : {}),
+      codeFix: h.codeFix ?? heuristicCatalog.codeFix,
       evidence: {
         route: h.route,
         viewport: h.viewport,
         ...(h.selector ? { selector: h.selector } : {}),
         ...(h.measuredValue ? { measuredValue: h.measuredValue } : {}),
         ...(h.screenshotPath ? { screenshotPath: h.screenshotPath } : {}),
+        ...(h.boundingBox ? { boundingBox: h.boundingBox } : {}),
       },
     });
   }
@@ -172,6 +202,7 @@ export function extractUnifiedFindings(
         route: perf.route,
         viewport: perf.viewport,
       });
+      const lcpCatalog = lookupWcagAndFix('lab_lcp_above_target');
       findings.push({
         id: `perf-lcp-${perf.route}-${perf.viewport}`,
         fingerprint,
@@ -184,6 +215,8 @@ export function extractUnifiedFindings(
           'Primary above-the-fold content appears noticeably late during initial load.',
         suggestedFix:
           'Preload or inline critical hero assets, reduce render-blocking CSS/JS, and optimize largest hero image or font delivery.',
+        wcagCriterion: lcpCatalog.wcagCriterion,
+        codeFix: lcpCatalog.codeFix,
         evidence: {
           route: perf.route,
           viewport: perf.viewport,
@@ -198,6 +231,7 @@ export function extractUnifiedFindings(
         route: perf.route,
         viewport: perf.viewport,
       });
+      const clsCatalog = lookupWcagAndFix('lab_cls_above_target');
       findings.push({
         id: `perf-cls-${perf.route}-${perf.viewport}`,
         fingerprint,
@@ -210,6 +244,8 @@ export function extractUnifiedFindings(
           'Visible elements jump during load, causing misclicks and visual disorientation.',
         suggestedFix:
           'Reserve explicit width/height or aspect-ratio on images/embeds and avoid injecting above-the-fold banners after first paint.',
+        wcagCriterion: clsCatalog.wcagCriterion,
+        codeFix: clsCatalog.codeFix,
         evidence: {
           route: perf.route,
           viewport: perf.viewport,

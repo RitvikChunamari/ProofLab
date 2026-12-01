@@ -340,7 +340,8 @@ export async function probeMcpStdioHandshake(
       const finalize = (cleanEofExit: boolean) => {
         finish({
           ok:
-            tools.length >= 7 &&
+            tools.length >= 8 &&
+            tools.some((t) => t.name === 'audit_flow') &&
             tools.some((t) => t.name === 'compare_ab_urls') &&
             schemaCrossLlmSafe &&
             cleanEofExit,
@@ -353,8 +354,8 @@ export async function probeMcpStdioHandshake(
           schemaCrossLlmSafe,
           cleanEofExit,
           durationMs: Date.now() - startedAt,
-          ...(tools.length !== 6
-            ? { error: `Expected 6 MCP tools, received ${tools.length}.` }
+          ...(tools.length < 8
+            ? { error: `Expected at least 8 MCP tools, received ${tools.length}.` }
             : !schemaCrossLlmSafe
               ? { error: 'MCP tool schemas contain unsupported anyOf/oneOf/const keywords.' }
               : !cleanEofExit

@@ -27,13 +27,18 @@ Use ProofLab whenever a user asks to:
 
 ### 1. Preferred Path — ProofLab MCP Tools
 
-When the `prooflab` MCP server is connected, call these 6 stable tools in order:
+When the `prooflab` MCP server is connected, choose either the **1-call fast path** or the **repeatable before/after workflow** (8 flat, cross-LLM-safe tools):
 
+**Fast Single-Call / A/B Comparison:**
+- `audit_flow` — Single-call fused audit combining navigation, optional lightweight interaction steps (`click`, `fill`, `press`, `openModal`, `expectVisible`), Axe WCAG 2.2 AA rules, Interactive Behavioral Trap Probes (modal focus traps, hover-only controls, unreachable Tab targets, contradictory promo claims), desktop/mobile layout, structured A11y tree snapshot, normalized screenshot bounding boxes, and read-only `file:line` copy-paste fixes in ONE turn.
+- `compare_ab_urls` — Side-by-side Version A vs. Version B real-browser audit with interactive traps, A11y tree diff (`added`, `removed`, `newlyUnlabeled`, `fixedLabels`), bounding boxes, WCAG 2.2 links, and `file:line` fixes.
+
+**Full Repeatable Before/After Workflow:**
 1. `inspect_project` — Read-only workspace inspection (framework, routes, dev commands, static entry, server reachability).
 2. `create_test_spec` — Author and persist a repeatable BDD/SBE audit spec under `.prooflab/specs/`.
 3. `run_ux_audit` — Execute the real-browser audit against a local dev server URL or static directory.
-4. `get_findings` — Retrieve prioritized, plain-language findings filtered by evidence bucket and severity.
-5. `compare_runs` — Compare baseline and post-fix runs executed against the same `specId`.
+4. `get_findings` — Retrieve prioritized, plain-language findings (with WCAG 2.2 links, `file:line` candidates, `codeFix`, and `caughtBeyondStaticScanners` flags).
+5. `compare_runs` — Compare baseline and post-fix runs executed against the same `specId` (including `a11yTreeDiff`).
 6. `export_report` — Export a redacted JSON, Markdown, or HTML report under `.prooflab/reports/`.
 
 ### 2. CLI Fallback (When MCP Is Unavailable)
@@ -41,6 +46,8 @@ When the `prooflab` MCP server is connected, call these 6 stable tools in order:
 If MCP tools are unavailable in the active host, execute the exact same workflow via the JSON CLI:
 
 ```bash
+npx prooflab flow --project "$(pwd)" --url http://127.0.0.1:5173 --route / --json
+npx prooflab ab --project "$(pwd)" --url-a http://127.0.0.1:5173 --url-b http://127.0.0.1:5174 --json
 npx prooflab inspect --project "$(pwd)" --url http://127.0.0.1:5173 --json
 npx prooflab spec --project "$(pwd)" --title "Primary Flow UX Audit" --goal "Complete primary form flow" --route / --url http://127.0.0.1:5173 --json
 npx prooflab audit --project "$(pwd)" --spec <specId> --json

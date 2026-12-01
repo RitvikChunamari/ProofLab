@@ -19,7 +19,7 @@ import {
   type TargetOs,
 } from './harnesses/index.js';
 
-export const PROOFLAB_CLI_VERSION = '2.0.0' as const;
+export const PROOFLAB_CLI_VERSION = '3.0.0' as const;
 
 export interface RunCliDeps {
   engine?: ProofLabEngine;
@@ -48,6 +48,7 @@ function formatHelp(): string {
     '  prooflab inspect [--project <dir>] [--url <url>] [--static-dir <dir>] [--json]',
     '  prooflab spec --title <t> [--goal <g>...] [--route <r>...] [--url <url>] [--static-dir <dir>] [--project <dir>] [--json]',
     '  prooflab audit [--spec <id>] [--url <url>] [--static-dir <dir>] [--platform web] [--project <dir>] [--lighthouse] [--allow-mutations] [--json]',
+    '  prooflab flow [--url <url>] [--static-dir <dir>] [--route <r>] [--goal <g>] [--project <dir>] [--no-mobile] [--lighthouse] [--json]',
     '  prooflab ab --url-a <urlA> --url-b <urlB> [--label-a <name>] [--label-b <name>] [--goal <text>] [--project <dir>] [--json]',
     '  prooflab findings --run <runId> [--bucket <b>] [--min-severity <s>] [--limit <n>] [--project <dir>] [--json]',
     '  prooflab compare --baseline <id> --candidate <id> [--project <dir>] [--json]',
@@ -720,6 +721,60 @@ export async function runCli(
           process.once('SIGTERM', shutdown);
         });
         return 0;
+      }
+
+      case 'flow': {
+        const { values } = parseArgs({
+          args: rest,
+          strict: true,
+          options: {
+            project: { type: 'string' },
+            url: { type: 'string' },
+            'static-dir': { type: 'string' },
+            route: { type: 'string' },
+            goal: { type: 'string' },
+            'no-mobile': { type: 'boolean', default: false },
+            lighthouse: { type: 'boolean', default: false },
+            'allow-mutations': { type: 'boolean', default: false },
+            'allowed-origin': { type: 'string', multiple: true },
+            json: { type: 'boolean', default: false },
+          },
+        });
+
+        const projectRoot = path.resolve(cwd, values.project ?? '.');
+        const engine = deps?.engine ?? createDefaultCliEngine();
+        try {
+          const out = await engine.auditFlow({
+            projectRoot,
+            targetUrl: values.url,
+            staticDir: values['static-dir'],
+            route: values.route,
+            userGoal: values.goal,
+            includeMobile: !values['no-mobile'],
+            includeLighthouse: values.lighthouse,
+            allowMutations: values['allow-mutations'],
+            allowedOrigins: values['allowed-origin'],
+          });
+          if (values.json) {
+            stdout(`${JSON.stringify(out, null, 2)}\n`);
+          } else {
+            stdout(
+              [
+                `ProofLab 3.0 Fused Flow Audit — Run ${out.runId}`,
+                `Target: ${out.targetOrigin} (${out.frameworkDetected})`,
+                `Findings: ${out.summary.totalFindings} total (${out.summary.caughtBeyondStaticScannersCount} caught beyond Lighthouse/Axe)`,
+                `A11y Tree Snapshots: ${out.a11yTreeSnapshots.length} (unlabeled controls: ${out.summary.a11yUnlabeledTotal})`,
+                `Disclosure: isHumanUsabilityEvidence=${String(out.epistemic.isHumanUsabilityEvidence)}`,
+                '',
+              ].join('\n'),
+            );
+          }
+          return 0;
+        } finally {
+          if (!deps?.engine) {
+            await engine.adapters.disposeAll();
+          }
+        }
       }
 
       case 'ab': {

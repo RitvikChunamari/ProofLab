@@ -1,27 +1,69 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { PrecisionMetricValue } from './PrecisionMetricValue';
+import {
+  PinnedScreenshot,
+  type ScreenshotBoundingBoxPct,
+  type ScreenshotPinItem,
+} from './PinnedScreenshot';
+import {
+  buildMarkdownPrSummary,
+  downloadProofCardPng,
+} from '../utils/proofCardExport';
+
+export interface AbFindingWcagCriterion {
+  id: string;
+  title: string;
+  level: 'A' | 'AA' | 'AAA' | 'Best Practice';
+  url: string;
+}
+
+export interface AbFindingSourceLocation {
+  filePath: string;
+  line: number;
+  matchReason: string;
+}
 
 export interface AbAuditFinding {
   id: string;
+  ruleId?: string;
   severity: 'critical' | 'serious' | 'moderate' | 'minor';
   category: 'accessibility' | 'mobile' | 'clarity' | 'performance';
   title: string;
   whyItMatters: string;
   howToFix: string;
   detail?: string;
+  viewport?: string;
+  selector?: string;
+  boundingBox?: ScreenshotBoundingBoxPct;
+  sourceLocation?: AbFindingSourceLocation;
+  wcagCriterion?: AbFindingWcagCriterion;
+  codeFix?: string;
+  caughtBeyondStaticScanners?: boolean;
 }
 
 export interface AbSiteResult {
   label: string;
   url: string;
+  runId?: string;
+  screenshotUrl?: string;
+  mobileScreenshotUrl?: string;
   statusCode?: number;
   responseMs: number | null;
   pageBytes: number | null;
   accessibilityIssueCount: number;
   uxIssueCount: number;
+  caughtBeyondStaticScannersCount?: number;
   totalIssueCount: number;
   highlights: string[];
   findings: AbAuditFinding[];
+}
+
+export interface AbA11yTreeDiffSummary {
+  added: Array<{ role: string; name: string; viewport: string }>;
+  removed: Array<{ role: string; name: string; viewport: string }>;
+  newlyUnlabeled: Array<{ role: string; name: string; viewport: string }>;
+  fixedLabels: Array<{ role: string; name: string; viewport: string }>;
+  summary: string;
 }
 
 export interface AbUrlAuditResponse {
@@ -34,6 +76,7 @@ export interface AbUrlAuditResponse {
   verdictHeadline: string;
   verdictSummary: string;
   epistemicNote: string;
+  a11yTreeDiff?: AbA11yTreeDiffSummary;
   siteA: AbSiteResult;
   siteB: AbSiteResult;
 }
@@ -100,6 +143,10 @@ export function AbUrlAuditPanel({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<AbUrlAuditResponse | null>(null);
   const [sideFilter, setSideFilter] = useState<IssueSideFilter>('all');
+  const [activePinKey, setActivePinKey] = useState<string | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [copiedFixKey, setCopiedFixKey] = useState<string | null>(null);
+  const findingRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   function handleFillExample() {
     setUrlA('https://example.com');
@@ -191,19 +238,182 @@ export function AbUrlAuditPanel({
 
   const combinedFindings = useMemo(() => {
     if (!result) return [];
-    const list: Array<{ side: 'A' | 'B'; sideLabel: string; finding: AbAuditFinding }> = [];
+    const list: Array<{
+      side: 'A' | 'B';
+      sideLabel: string;
+      pinKey: string;
+      pinNumber: number | null;
+      finding: AbAuditFinding;
+    }> = [];
+    let pinCounterA = 0;
+    let pinCounterB = 0;
+
     if (sideFilter === 'all' || sideFilter === 'A') {
       for (const finding of result.siteA.findings) {
-        list.push({ side: 'A', sideLabel: result.siteA.label, finding });
+        if (finding.boundingBox) pinCounterA += 1;
+        list.push({
+          side: 'A',
+          sideLabel: result.siteA.label,
+          pinKey: `A-${finding.id}`,
+          pinNumber: finding.boundingBox ? pinCounterA : null,
+          finding,
+        });
       }
     }
     if (sideFilter === 'all' || sideFilter === 'B') {
       for (const finding of result.siteB.findings) {
-        list.push({ side: 'B', sideLabel: result.siteB.label, finding });
+        if (finding.boundingBox) pinCounterB += 1;
+        list.push({
+          side: 'B',
+          sideLabel: result.siteB.label,
+          pinKey: `B-${finding.id}`,
+          pinNumber: finding.boundingBox ? pinCounterB : null,
+          finding,
+        });
       }
     }
     return list;
   }, [result, sideFilter]);
+
+  const pinsA = useMemo<ScreenshotPinItem[]>(() => {
+    if (!result) return [];
+    let num = 0;
+    const out: ScreenshotPinItem[] = [];
+    for (const f of result.siteA.findings) {
+      if (!f.boundingBox) continue;
+      num += 1;
+      out.push({
+        id: `A-${f.id}`,
+        pinNumber: num,
+        title: f.title,
+        severity: f.severity,
+        boundingBox: f.boundingBox,
+      });
+    }
+    return out;
+  }, [result]);
+
+  const pinsB = useMemo<ScreenshotPinItem[]>(() => {
+    if (!result) return [];
+    let num = 0;
+    const out: ScreenshotPinItem[] = [];
+    for (const f of result.siteB.findings) {
+      if (!f.boundingBox) continue;
+      num += 1;
+      out.push({
+        id: `B-${f.id}`,
+        pinNumber: num,
+        title: f.title,
+        severity: f.severity,
+        boundingBox: f.boundingBox,
+      });
+    }
+    return out;
+  }, [result]);
+
+  function buildProofCardInput() {
+    if (!result) return null;
+    return {
+      auditModeLabel: result.auditModeLabel,
+      verdictHeadline: result.verdictHeadline,
+      verdictSummary: result.verdictSummary,
+      userGoal: result.userGoal,
+      a11yTreeSummary: result.a11yTreeDiff?.summary,
+      siteA: {
+        label: result.siteA.label,
+        url: result.siteA.url,
+        totalIssueCount: result.siteA.totalIssueCount,
+        accessibilityIssueCount: result.siteA.accessibilityIssueCount,
+        uxIssueCount: result.siteA.uxIssueCount,
+        caughtBeyondCount:
+          result.siteA.caughtBeyondStaticScannersCount ??
+          result.siteA.findings.filter((f) => f.caughtBeyondStaticScanners).length,
+        responseMs: result.siteA.responseMs,
+        pageBytes: result.siteA.pageBytes,
+        screenshotUrl: result.siteA.screenshotUrl,
+      },
+      siteB: {
+        label: result.siteB.label,
+        url: result.siteB.url,
+        totalIssueCount: result.siteB.totalIssueCount,
+        accessibilityIssueCount: result.siteB.accessibilityIssueCount,
+        uxIssueCount: result.siteB.uxIssueCount,
+        caughtBeyondCount:
+          result.siteB.caughtBeyondStaticScannersCount ??
+          result.siteB.findings.filter((f) => f.caughtBeyondStaticScanners).length,
+        responseMs: result.siteB.responseMs,
+        pageBytes: result.siteB.pageBytes,
+        screenshotUrl: result.siteB.screenshotUrl,
+      },
+      findings: [
+        ...result.siteA.findings.map((f) => ({
+          side: 'A' as const,
+          sideLabel: result.siteA.label,
+          severity: f.severity,
+          title: f.title,
+          wcagId: f.wcagCriterion?.id,
+          wcagTitle: f.wcagCriterion?.title,
+          wcagUrl: f.wcagCriterion?.url,
+          fileLine: f.sourceLocation
+            ? `${f.sourceLocation.filePath}:${f.sourceLocation.line}`
+            : undefined,
+          codeFix: f.codeFix,
+          caughtBeyondStaticScanners: f.caughtBeyondStaticScanners,
+        })),
+        ...result.siteB.findings.map((f) => ({
+          side: 'B' as const,
+          sideLabel: result.siteB.label,
+          severity: f.severity,
+          title: f.title,
+          wcagId: f.wcagCriterion?.id,
+          wcagTitle: f.wcagCriterion?.title,
+          wcagUrl: f.wcagCriterion?.url,
+          fileLine: f.sourceLocation
+            ? `${f.sourceLocation.filePath}:${f.sourceLocation.line}`
+            : undefined,
+          codeFix: f.codeFix,
+          caughtBeyondStaticScanners: f.caughtBeyondStaticScanners,
+        })),
+      ],
+    };
+  }
+
+  async function handleCopyMarkdownPr() {
+    const payload = buildProofCardInput();
+    if (!payload) return;
+    const markdown = buildMarkdownPrSummary(payload);
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setShareFeedback('Copied Markdown PR summary with WCAG criteria and fixes.');
+    } catch {
+      setShareFeedback('Markdown PR summary ready in clipboard fallback.');
+    }
+  }
+
+  async function handleDownloadProofCard() {
+    const payload = buildProofCardInput();
+    if (!payload) return;
+    try {
+      await downloadProofCardPng(payload);
+      setShareFeedback('Downloaded AMOLED Proof Card (PNG).');
+    } catch (err: unknown) {
+      setShareFeedback(
+        err instanceof Error ? err.message : 'Could not render Proof Card PNG.',
+      );
+    }
+  }
+
+  function handleSelectScreenshotPin(pinKey: string) {
+    setActivePinKey(pinKey);
+    const side = pinKey.startsWith('A-') ? 'A' : 'B';
+    if (sideFilter !== 'all' && sideFilter !== side) {
+      setSideFilter('all');
+    }
+    window.setTimeout(() => {
+      const targetEl = findingRefs.current[pinKey];
+      targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
+  }
 
   return (
     <div className="pl-ab-panel">
@@ -350,7 +560,61 @@ export function AbUrlAuditPanel({
             <h2 className="pl-ab-verdict-headline">{result.verdictHeadline}</h2>
             <p className="pl-ab-verdict-summary">{result.verdictSummary}</p>
             <p className="pl-ab-verdict-note">{result.epistemicNote}</p>
+
+            <div className="pl-proof-share-bar">
+              <button
+                type="button"
+                className="pl-btn pl-btn-primary"
+                onClick={() => {
+                  void handleDownloadProofCard();
+                }}
+              >
+                Download Proof Card (PNG)
+              </button>
+              <button
+                type="button"
+                className="pl-btn pl-btn-secondary"
+                onClick={() => {
+                  void handleCopyMarkdownPr();
+                }}
+              >
+                Copy Markdown PR Summary
+              </button>
+              {shareFeedback && (
+                <span role="status" aria-live="polite" className="pl-ab-helper">
+                  {shareFeedback}
+                </span>
+              )}
+            </div>
           </div>
+
+          {(result.siteA.screenshotUrl || result.siteB.screenshotUrl) && (
+            <div className="pl-audit-shot-grid" data-testid="ab-pinned-screenshots">
+              <PinnedScreenshot
+                src={result.siteA.screenshotUrl}
+                alt={`Captured screenshot for ${result.siteA.label}`}
+                caption={`${result.siteA.label} Screenshot`}
+                pins={pinsA}
+                activePinId={activePinKey}
+                onSelectPin={handleSelectScreenshotPin}
+              />
+              <PinnedScreenshot
+                src={result.siteB.screenshotUrl}
+                alt={`Captured screenshot for ${result.siteB.label}`}
+                caption={`${result.siteB.label} Screenshot`}
+                pins={pinsB}
+                activePinId={activePinKey}
+                onSelectPin={handleSelectScreenshotPin}
+              />
+            </div>
+          )}
+
+          {result.a11yTreeDiff && (
+            <div className="pl-a11y-diff-strip" data-testid="ab-a11y-tree-diff">
+              <span className="pl-audit-step-num">ACCESSIBILITY TREE DIFF</span>
+              <p className="pl-ab-verdict-summary">{result.a11yTreeDiff.summary}</p>
+            </div>
+          )}
 
           <div className="pl-ab-cards-grid">
             {[
@@ -464,40 +728,99 @@ export function AbUrlAuditPanel({
               </div>
             ) : (
               <ol className="pl-audit-findings-list">
-                {combinedFindings.map(({ side, sideLabel, finding }) => (
-                  <li
-                    key={`${side}-${finding.id}`}
-                    className="pl-audit-finding-card"
-                  >
-                    <div className="pl-audit-finding-head">
-                      <div className="pl-audit-finding-badges">
-                        <span className="pl-badge pl-badge-accent">
-                          {sideLabel}
-                        </span>
-                        <span
-                          className={`pl-badge ${severityBadgeClass(finding.severity)}`}
-                        >
-                          {finding.severity}
-                        </span>
-                        <span className="pl-badge">
-                          {categoryLabel(finding.category)}
-                        </span>
+                {combinedFindings.map(({ sideLabel, pinKey, pinNumber, finding }) => {
+                  const isHighlighted = activePinKey === pinKey;
+                  return (
+                    <li
+                      key={pinKey}
+                      ref={(el) => {
+                        findingRefs.current[pinKey] = el;
+                      }}
+                      className={`pl-audit-finding-card ${isHighlighted ? 'is-pin-active' : ''}`}
+                      onClick={() => {
+                        if (finding.boundingBox) setActivePinKey(pinKey);
+                      }}
+                    >
+                      <div className="pl-audit-finding-head">
+                        <div className="pl-audit-finding-badges">
+                          {pinNumber !== null && (
+                            <span className="pl-badge pl-badge-accent pl-badge-mono">
+                              Pin #{pinNumber}
+                            </span>
+                          )}
+                          <span className="pl-badge pl-badge-accent">
+                            {sideLabel}
+                          </span>
+                          <span
+                            className={`pl-badge ${severityBadgeClass(finding.severity)}`}
+                          >
+                            {finding.severity}
+                          </span>
+                          <span className="pl-badge">
+                            {categoryLabel(finding.category)}
+                          </span>
+                          {finding.caughtBeyondStaticScanners && (
+                            <span className="pl-badge pl-badge-warning">
+                              Caught Beyond Lighthouse/Axe
+                            </span>
+                          )}
+                          {finding.wcagCriterion && (
+                            <a
+                              href={finding.wcagCriterion.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pl-badge pl-badge-mono pl-audit-ext-link"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              WCAG 2.2 · {finding.wcagCriterion.id}
+                            </a>
+                          )}
+                          {finding.sourceLocation && (
+                            <span className="pl-badge pl-badge-mono">
+                              {finding.sourceLocation.filePath}:{finding.sourceLocation.line}
+                            </span>
+                          )}
+                        </div>
+                        {finding.detail && (
+                          <span className="pl-audit-finding-meta pl-mono-num">
+                            {finding.detail}
+                          </span>
+                        )}
                       </div>
-                      {finding.detail && (
-                        <span className="pl-audit-finding-meta pl-mono-num">
-                          {finding.detail}
-                        </span>
+                      <h4 className="pl-audit-finding-title">{finding.title}</h4>
+                      <p className="pl-audit-finding-summary">
+                        <strong>Why it matters:</strong> {finding.whyItMatters}
+                      </p>
+                      <p className="pl-audit-finding-fix">
+                        <strong>How to fix:</strong> {finding.howToFix}
+                      </p>
+                      {finding.codeFix && (
+                        <div className="pl-code-fix-wrap">
+                          <div className="pl-code-fix-bar">
+                            <span className="pl-audit-step-num">SUGGESTED CODE FIX</span>
+                            <button
+                              type="button"
+                              className="pl-btn pl-btn-quiet"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void navigator.clipboard
+                                  ?.writeText(finding.codeFix ?? '')
+                                  .catch(() => {});
+                                setCopiedFixKey(pinKey);
+                                window.setTimeout(() => setCopiedFixKey(null), 1800);
+                              }}
+                            >
+                              {copiedFixKey === pinKey ? 'Copied' : 'Copy fix'}
+                            </button>
+                          </div>
+                          <pre className="pl-code-fix-pre">
+                            <code>{finding.codeFix}</code>
+                          </pre>
+                        </div>
                       )}
-                    </div>
-                    <h4 className="pl-audit-finding-title">{finding.title}</h4>
-                    <p className="pl-audit-finding-summary">
-                      <strong>Why it matters:</strong> {finding.whyItMatters}
-                    </p>
-                    <p className="pl-audit-finding-fix">
-                      <strong>How to fix:</strong> {finding.howToFix}
-                    </p>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </div>

@@ -788,4 +788,54 @@ test.describe('ProofLab E2E BDD Journeys, Accessibility & Resilience', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await runAxeAudit(page, 'OS Dark Preference Light-Surface Overview');
   });
+
+  test('8. ProofLab 3.0 Site Audits (3 Tabs, Click Test & /click-test) Desktop + Mobile 375/320 + WCAG 2.2 AA', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    // Simulate Cloudflare Pages Edge /api/prooflab/audits response during static vite preview
+    await page.route('**/api/prooflab/audits', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ schemaVersion: '2.0', mode: 'public-edge', runs: [] }),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/audits');
+    await expect(page.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Desktop 1280 /audits');
+    await runAxeAudit(page, 'Desktop 1280 /audits');
+
+    // Verify 3rd tab ("Ask Real People (Click Test)") and run full blinded demo flow
+    const clickTestTab = page.getByRole('tab', { name: /Ask Real People/i });
+    await expect(clickTestTab).toBeVisible();
+    await clickTestTab.click();
+    await runAxeAudit(page, 'Desktop /audits Click Test tab');
+
+    await page.getByRole('button', { name: 'Try Demo Mockups' }).click();
+    await page.getByRole('button', { name: 'Run Blinded Click Test Now' }).click();
+    await page.getByTestId('click-stage-surface-stage_1').click();
+    await page.getByTestId('click-stage-surface-stage_2').click();
+    await expect(page.getByTestId('human-click-results')).toBeVisible();
+    await runAxeAudit(page, 'Desktop /audits Human Click Results');
+
+    // Mobile 375px and 320px checks on /audits 3-tab layout & /click-test route
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertNoHorizontalOverflow(page, 'Mobile 375 /audits Click Test Results');
+    await runAxeAudit(page, 'Mobile 375 /audits');
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/click-test');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Mobile 320 /click-test');
+    await runAxeAudit(page, 'Mobile 320 /click-test');
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

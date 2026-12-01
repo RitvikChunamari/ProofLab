@@ -116,11 +116,84 @@ export const TaskScenarioSchema = z.object({
 });
 export type TaskScenario = z.infer<typeof TaskScenarioSchema>;
 
+export const BoundingBoxPctSchema = z.object({
+  xPct: z.number().min(0).max(100),
+  yPct: z.number().min(0).max(100),
+  wPct: z.number().min(0).max(100),
+  hPct: z.number().min(0).max(100),
+});
+export type BoundingBoxPct = z.infer<typeof BoundingBoxPctSchema>;
+
+export const SourceLocationSchema = z.object({
+  filePath: z.string().min(1),
+  line: z.number().int().positive(),
+  matchReason: z.string().min(1),
+});
+export type SourceLocation = z.infer<typeof SourceLocationSchema>;
+
+export const WcagCriterionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  level: z.enum(['A', 'AA', 'AAA', 'Best Practice']),
+  url: z.string().min(1),
+});
+export type WcagCriterion = z.infer<typeof WcagCriterionSchema>;
+
+export const A11yTreeNodeSchema = z.object({
+  role: z.string().min(1),
+  name: z.string(),
+  disabled: z.boolean().optional(),
+  expanded: z.boolean().optional(),
+  missingName: z.boolean().optional(),
+  level: z.number().int().min(1).max(6).optional(),
+  selector: z.string().optional(),
+});
+export type A11yTreeNode = z.infer<typeof A11yTreeNodeSchema>;
+
+export const A11yTreeSnapshotSchema = z.object({
+  route: z.string().min(1),
+  viewport: z.string().min(1),
+  totalNodes: z.number().int().nonnegative(),
+  unlabeledCount: z.number().int().nonnegative(),
+  nodes: z.array(A11yTreeNodeSchema),
+});
+export type A11yTreeSnapshot = z.infer<typeof A11yTreeSnapshotSchema>;
+
+export const A11yTreeDiffItemSchema = z.object({
+  role: z.string().min(1),
+  name: z.string(),
+  route: z.string().min(1),
+  viewport: z.string().min(1),
+  selector: z.string().optional(),
+});
+export type A11yTreeDiffItem = z.infer<typeof A11yTreeDiffItemSchema>;
+
+export const A11yTreeDiffSchema = z.object({
+  added: z.array(A11yTreeDiffItemSchema),
+  removed: z.array(A11yTreeDiffItemSchema),
+  newlyUnlabeled: z.array(A11yTreeDiffItemSchema),
+  fixedLabels: z.array(A11yTreeDiffItemSchema),
+  summary: z.string().min(1),
+});
+export type A11yTreeDiff = z.infer<typeof A11yTreeDiffSchema>;
+
+export const FlowStepSchema = z.object({
+  action: z.enum(['click', 'fill', 'press', 'openModal', 'expectVisible']),
+  selector: z.string().min(1).optional(),
+  value: z.string().optional(),
+  key: z.string().min(1).optional(),
+  description: z.string().optional(),
+  mutating: z.boolean().optional(),
+});
+export type FlowStep = z.infer<typeof FlowStepSchema>;
+
 export const AuditChecksConfigSchema = z.object({
   accessibility: z.boolean().default(true),
   responsive: z.boolean().default(true),
   keyboard: z.boolean().default(true),
   reducedMotion: z.boolean().default(true),
+  behavioralTraps: z.boolean().default(true),
+  a11yTree: z.boolean().default(true),
   performance: z.boolean().default(true),
   includeLighthouse: z.boolean().default(false),
   screenshots: z.boolean().default(true),
@@ -218,6 +291,10 @@ export const AccessibilityFindingSchema = z.object({
   selectors: z.array(z.string()),
   htmlSnippets: z.array(z.string()),
   screenshotPath: z.string().optional(),
+  boundingBox: BoundingBoxPctSchema.optional(),
+  sourceLocation: SourceLocationSchema.optional(),
+  wcagCriterion: WcagCriterionSchema.optional(),
+  codeFix: z.string().optional(),
 });
 export type AccessibilityFinding = z.infer<typeof AccessibilityFindingSchema>;
 
@@ -260,6 +337,11 @@ export const HeuristicFindingSchema = z.object({
   userImpact: z.string().min(1),
   suggestedFix: z.string().min(1),
   screenshotPath: z.string().optional(),
+  boundingBox: BoundingBoxPctSchema.optional(),
+  sourceLocation: SourceLocationSchema.optional(),
+  wcagCriterion: WcagCriterionSchema.optional(),
+  codeFix: z.string().optional(),
+  caughtBeyondStaticScanners: z.boolean().optional(),
 });
 export type HeuristicFinding = z.infer<typeof HeuristicFindingSchema>;
 
@@ -313,6 +395,7 @@ export const AuditRunResultSchema = z.object({
   accessibilityViolations: z.array(AccessibilityFindingSchema),
   performanceMeasurements: z.array(ViewportPerformanceSampleSchema),
   heuristicObservations: z.array(HeuristicFindingSchema),
+  a11yTreeSnapshots: z.array(A11yTreeSnapshotSchema).optional(),
   humanUsabilityEvidence: HumanUsabilityEvidenceSchema,
   artifacts: z.array(EvidenceArtifactRefSchema),
   redactionSummary: RedactionSummarySchema,
@@ -335,6 +418,10 @@ export const UnifiedFindingSchema = z.object({
   plainLanguageSummary: z.string().min(1),
   userImpact: z.string().min(1),
   suggestedFix: z.string().min(1),
+  caughtBeyondStaticScanners: z.boolean().optional(),
+  wcagCriterion: WcagCriterionSchema.optional(),
+  sourceLocation: SourceLocationSchema.optional(),
+  codeFix: z.string().optional(),
   evidence: z.object({
     route: z.string(),
     viewport: z.string(),
@@ -342,6 +429,7 @@ export const UnifiedFindingSchema = z.object({
     measuredValue: z.string().optional(),
     screenshotPath: z.string().optional(),
     helpUrl: z.string().optional(),
+    boundingBox: BoundingBoxPctSchema.optional(),
   }),
 });
 export type UnifiedFinding = z.infer<typeof UnifiedFindingSchema>;
@@ -400,6 +488,7 @@ export const RunComparisonSchema = z.object({
   taskDeltas: z.array(TaskDeltaSchema),
   performanceDeltas: z.array(PerformanceDeltaSchema),
   screenshotPairs: z.array(ScreenshotPairSchema),
+  a11yTreeDiff: A11yTreeDiffSchema.optional(),
   summary: z.string().min(1),
   epistemicNote: z.string().min(1),
 });

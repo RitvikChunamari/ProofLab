@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clean Contrast Storefront — Lighthouse 100 Traps Fixture</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #000000; color: #FAFAFA; padding: 24px; line-height: 1.5; }
+    main { max-width: 780px; margin: 0 auto; }
+    .btn { background: #60A5FA; color: #000000; border: none; padding: 12px 18px; font-weight: 700; min-height: 44px; cursor: pointer; }
+    .row-item { border: 1px solid #2A2F3D; padding: 16px; margin: 16px 0; display: flex; justify-content: space-between; align-items: center; }
+    .row-item .hover-delete-btn { opacity: 0; background: #FF6B6B; color: #000000; border: none; padding: 10px 14px; min-height: 44px; }
+    .row-item:hover .hover-delete-btn { opacity: 1; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); align-items: center; justify-content: center; }
+    .modal-backdrop[data-open="true"] { display: flex; }
+    .modal-panel { background: #11131A; color: #FAFAFA; border: 1px solid #2A2F3D; padding: 24px; max-width: 420px; width: 100%; }
+  </style>
+</head>
+<body>
+  <main id="main-content">
+    <h1>Starter Team Plan</h1>
+    <p id="banner-promo">Spring sale: Save 50% on annual seats today.</p>
+    <p id="card-promo">Limited deal: 60% OFF when you upgrade now.</p>
+
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0;">
+      <button type="button" id="open-trap-modal" class="btn" aria-haspopup="dialog">Open modal settings</button>
+      <button type="button" id="unreachable-action" class="btn" tabindex="-1" data-testid="unreachable-cta">Skip Queue</button>
+      <button type="button" id="third-primary-cta" class="btn">Upgrade Plan Now</button>
+    </div>
+
+    <div class="row-item">
+      <span>Saved billing method</span>
+      <button type="button" id="hover-only-delete" class="hover-delete-btn">Remove Card</button>
+    </div>
+  </main>
+
+  <div id="trap-modal-wrap" class="modal-backdrop">
+    <div id="trap-dialog" class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="trap-title">
+      <h2 id="trap-title">Plan Preferences</h2>
+      <p>Choose your billing cadence.</p>
+      <button type="button" id="trap-save-btn" class="btn">Save Preferences</button>
+      <button type="button" id="trap-close-btn" data-close="true" class="btn">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    const trigger = document.getElementById('open-trap-modal');
+    const wrap = document.getElementById('trap-modal-wrap');
+    const saveBtn = document.getElementById('trap-save-btn');
+    const closeBtn = document.getElementById('trap-close-btn');
+
+    trigger.addEventListener('click', () => {
+      wrap.setAttribute('data-open', 'true');
+      saveBtn.focus();
+    });
+
+    // Deliberate trap for testing: Tab stays locked on saveBtn and Escape does NOT dismiss
+    saveBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        saveBtn.focus();
+      }
+    });
+
+    closeBtn.addEventListener('click', () => {
+      wrap.setAttribute('data-open', 'false');
+    });
+  </script>
+</body>
+</html>

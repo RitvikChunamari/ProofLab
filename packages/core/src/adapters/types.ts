@@ -1,7 +1,9 @@
 import type {
+  A11yTreeSnapshot,
   AccessibilityFinding,
   AuditSpec,
   EvidenceArtifactRef,
+  FlowStep,
   FrameworkKind,
   HeuristicFinding,
   TaskScenarioResult,
@@ -33,6 +35,7 @@ export interface AdapterAuditRequest {
   frameworkDetected: FrameworkKind;
   projectName: string;
   browserExecutablePath?: string;
+  flowSteps?: FlowStep[];
 }
 
 export interface AdapterAuditOutput {
@@ -42,6 +45,7 @@ export interface AdapterAuditOutput {
   accessibilityViolations: AccessibilityFinding[];
   performanceMeasurements: ViewportPerformanceSample[];
   heuristicObservations: HeuristicFinding[];
+  a11yTreeSnapshots?: A11yTreeSnapshot[];
   artifacts: EvidenceArtifactRef[];
   browserName: string;
   browserVersion?: string;

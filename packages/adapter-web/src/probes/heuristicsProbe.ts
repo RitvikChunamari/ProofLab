@@ -5,6 +5,7 @@ import type {
   ViewportPreset,
 } from '@prooflab/core';
 import { sanitizeSlug } from '../masking.js';
+import { measureSelectorsBoundingBoxPct } from './boundingBox.js';
 
 export interface HeuristicsProbeInput {
   page: Page;
@@ -366,6 +367,15 @@ export async function runHeuristicsProbe(
   const routeSlug = sanitizeSlug(input.route);
   const viewportSlug = sanitizeSlug(input.viewport.name);
 
+  const selectorsToMeasure = [
+    ...(raw.offendingOverflow?.selector ? [raw.offendingOverflow.selector] : []),
+    ...raw.unlabelledControls.map((c) => c.selector),
+    ...raw.smallTapTargets.map((t) => t.selector),
+    ...raw.brokenImages.map((img) => img.selector),
+    ...raw.clippedTexts.map((clip) => clip.selector),
+  ];
+  const boxes = await measureSelectorsBoundingBoxPct(input.page, selectorsToMeasure);
+
   if (raw.overflowPx > 0) {
     const selector = raw.offendingOverflow?.selector ?? 'body';
     findings.push({
@@ -381,6 +391,7 @@ export async function runHeuristicsProbe(
       userImpact:
         'Users on narrower screens must horizontally pan to read content or reach controls, breaking responsive layout usability.',
       suggestedFix: `Constrain "${selector}" with max-width: 100%, responsive wrapping, or an inner overflow-x: auto scroll container so document width stays within ${raw.viewportWidth}px.`,
+      ...(boxes[selector] ? { boundingBox: boxes[selector] } : {}),
       ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
     });
   }
@@ -399,6 +410,7 @@ export async function runHeuristicsProbe(
       userImpact:
         'Screen-reader and voice-control users hear an unlabelled control and cannot tell what activating it will do.',
       suggestedFix: `Add clear visible text, an explicit aria-label, aria-labelledby, or an associated <label> element to "${ctrl.selector}".`,
+      ...(boxes[ctrl.selector] ? { boundingBox: boxes[ctrl.selector] } : {}),
       ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
     });
   }
@@ -417,6 +429,7 @@ export async function runHeuristicsProbe(
       userImpact:
         'Mobile users are prone to mis-taps or difficulty activating compact controls with a thumb or finger.',
       suggestedFix: `Increase clickable dimensions or padding on "${target.selector}" to at least 44x44px (minimum 24x24px with adequate spacing).`,
+      ...(boxes[target.selector] ? { boundingBox: boxes[target.selector] } : {}),
       ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
     });
   }
@@ -436,6 +449,7 @@ export async function runHeuristicsProbe(
         'Visual information is missing and broken image placeholders degrade trust and clarity.',
       suggestedFix:
         'Verify the image asset path, network availability, and fallback rendering.',
+      ...(boxes[img.selector] ? { boundingBox: boxes[img.selector] } : {}),
       ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
     });
   }
@@ -454,6 +468,7 @@ export async function runHeuristicsProbe(
       userImpact:
         'Users cannot read truncated labels or headings cleanly at this viewport width.',
       suggestedFix: `Allow wrapping (white-space: normal; overflow-wrap: anywhere) or expand container width for "${clip.selector}".`,
+      ...(boxes[clip.selector] ? { boundingBox: boxes[clip.selector] } : {}),
       ...(input.screenshotPath ? { screenshotPath: input.screenshotPath } : {}),
     });
   }

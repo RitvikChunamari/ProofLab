@@ -23,13 +23,14 @@ import {
 
 export const PROOFLAB_MCP_SERVER_INFO = {
   name: 'prooflab',
-  version: '2.0.0',
+  version: '3.0.0',
 } as const;
 
 export const PROOFLAB_TOOL_NAMES = [
   'inspect_project',
   'create_test_spec',
   'run_ux_audit',
+  'audit_flow',
   'get_findings',
   'compare_runs',
   'compare_ab_urls',
@@ -40,6 +41,7 @@ export type ProofLabToolName = (typeof PROOFLAB_TOOL_NAMES)[number];
 
 export const PROOFLAB_PROMPT_NAMES = [
   'prooflab_audit_app',
+  'prooflab_audit_flow',
   'prooflab_verify_fix',
   'prooflab_ab_test_urls',
 ] as const;
@@ -73,107 +75,51 @@ const McpTaskStepSchema = z.object({
       'expectText',
       'expectUrl',
     ])
-    .describe('Interaction or assertion action to perform.'),
-  url: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('Target route or URL (required when action is "goto").'),
-  selector: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      'CSS/Playwright selector (required for click, fill, select, expectVisible, expectText; optional for press).',
-    ),
-  value: z
-    .string()
-    .optional()
-    .describe('Input or option value (required for fill and select).'),
-  key: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('Keyboard key name such as "Enter" or "Tab" (required for press).'),
-  contains: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('Expected substring (required for expectText and expectUrl).'),
-  timeoutMs: z
-    .number()
-    .int()
-    .min(100)
-    .max(30_000)
-    .optional()
-    .describe('Optional assertion timeout in milliseconds (100-30000).'),
-  inputMethod: z
-    .enum(['pointer', 'keyboard'])
-    .optional()
-    .describe('Optional click input method: "pointer" or "keyboard".'),
-  mutating: z
-    .boolean()
-    .optional()
-    .describe('Mark true if this step mutates external state on non-loopback origins.'),
-  description: z
-    .string()
-    .optional()
-    .describe('Optional plain-language description of this step.'),
+    .describe('Step action.'),
+  url: z.string().min(1).optional().describe('Target route/URL (goto).'),
+  selector: z.string().min(1).optional().describe('Element CSS/Playwright selector.'),
+  value: z.string().optional().describe('Value for fill/select.'),
+  key: z.string().min(1).optional().describe('Key name (press).'),
+  contains: z.string().min(1).optional().describe('Expected substring (expectText/expectUrl).'),
+  timeoutMs: z.number().int().min(100).max(30_000).optional().describe('Timeout ms.'),
+  inputMethod: z.enum(['pointer', 'keyboard']).optional().describe('Input method.'),
+  mutating: z.boolean().optional().describe('Mutates non-loopback state.'),
+  description: z.string().optional().describe('Step description.'),
 });
 
 const McpTaskScenarioSchema = z.object({
-  id: z.string().min(1).describe('Stable scenario identifier (e.g. "checkout-flow").'),
-  name: z.string().min(1).describe('Short scenario name.'),
-  userGoal: z.string().min(1).describe('What the user is trying to achieve.'),
-  given: z.string().min(1).describe('BDD precondition (Given).'),
-  when: z.string().min(1).describe('BDD user action (When).'),
-  then: z.string().min(1).describe('BDD expected outcome (Then).'),
-  route: z
-    .string()
-    .min(1)
-    .default('/')
-    .describe('Starting route path relative to the target origin (default "/").'),
-  viewport: z
-    .string()
-    .optional()
-    .describe('Optional viewport preset name (e.g. "desktop-1440", "mobile-375").'),
-  steps: z
-    .array(McpTaskStepSchema)
-    .min(1)
-    .max(25)
-    .describe('Ordered list of 1-25 interaction and assertion steps.'),
+  id: z.string().min(1).describe('Scenario ID.'),
+  name: z.string().min(1).describe('Scenario name.'),
+  userGoal: z.string().min(1).describe('User goal.'),
+  given: z.string().min(1).describe('Given precondition.'),
+  when: z.string().min(1).describe('When user action.'),
+  then: z.string().min(1).describe('Then expected result.'),
+  route: z.string().min(1).default('/').describe('Start route (default "/").'),
+  viewport: z.string().optional().describe('Viewport preset name.'),
+  steps: z.array(McpTaskStepSchema).min(1).max(25).describe('1-25 interaction steps.'),
 });
 
 const McpInlineSpecSchema = z.object({
-  specId: z
-    .string()
-    .optional()
-    .describe('Optional deterministic spec ID (alphanumeric, ".", "_", "-").'),
-  title: z.string().min(1).describe('Human-readable title for the audit spec.'),
-  userGoals: z
-    .array(z.string().min(1))
-    .min(1)
-    .describe('Concrete task-oriented user goals to evaluate.'),
-  routes: z
-    .array(z.string().min(1))
-    .optional()
-    .describe('Routes to audit (defaults to ["/"]).'),
-  viewports: z
-    .array(ViewportPresetSchema)
-    .optional()
-    .describe('Viewport presets to audit (defaults to 1440, 768, 375, 320).'),
-  scenarios: z
-    .array(McpTaskScenarioSchema)
-    .optional()
-    .describe('Optional BDD/SBE interactive user task scenarios.'),
-  checks: AuditChecksConfigSchema.partial()
-    .optional()
-    .describe('Optional toggles for accessibility, responsive, keyboard, reducedMotion, performance, includeLighthouse, screenshots.'),
-  targetUrl: z.string().optional().describe('Optional default target URL.'),
-  staticDir: z
-    .string()
-    .optional()
-    .describe('Optional static directory inside projectRoot.'),
+  specId: z.string().optional().describe('Deterministic spec ID.'),
+  title: z.string().min(1).describe('Spec title.'),
+  userGoals: z.array(z.string().min(1)).min(1).describe('User goals.'),
+  routes: z.array(z.string().min(1)).optional().describe('Routes (default ["/"]).'),
+  viewports: z.array(ViewportPresetSchema).optional().describe('Viewport presets.'),
+  scenarios: z.array(McpTaskScenarioSchema).optional().describe('BDD scenarios.'),
+  checks: AuditChecksConfigSchema.partial().optional().describe('Check toggles.'),
+  targetUrl: z.string().optional().describe('Default target URL.'),
+  staticDir: z.string().optional().describe('Static dir inside projectRoot.'),
+});
+
+const McpFlowStepSchema = z.object({
+  action: z
+    .enum(['click', 'fill', 'press', 'openModal', 'expectVisible'])
+    .describe('Interaction action.'),
+  selector: z.string().min(1).optional().describe('Element selector.'),
+  value: z.string().optional().describe('Text value (fill).'),
+  key: z.string().min(1).optional().describe('Key name (press).'),
+  mutating: z.boolean().optional().describe('Mutates non-loopback state.'),
+  description: z.string().optional().describe('Step note.'),
 });
 
 function parseScenariosStrictly(
@@ -327,33 +273,11 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
       description:
         'Read-only inspection of a web project workspace to detect framework, dev commands, routes, static HTML entry points, and optional local dev server reachability. Use first when auditing UI/UX, accessibility, mobile responsiveness, or post-edit web changes. ProofLab NEVER edits target project source code directly.',
       inputSchema: {
-        projectRoot: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'Path (or file:// URI) to the target project workspace root. Defaults to the MCP client workspace root or current working directory.',
-          ),
-        targetUrl: z
-          .string()
-          .optional()
-          .describe(
-            'Optional running target URL (loopback such as http://127.0.0.1:5173 by default).',
-          ),
-        staticDir: z
-          .string()
-          .optional()
-          .describe(
-            'Optional relative or workspace-contained path with static HTML files.',
-          ),
-        allowedOrigins: z
-          .array(z.string())
-          .optional()
-          .describe('Optional explicitly authorized non-loopback origins.'),
-        probeServer: z
-          .boolean()
-          .optional()
-          .describe('Whether to probe targetUrl for HTTP reachability (default true).'),
+        projectRoot: z.string().min(1).optional().describe('Workspace root path or file:// URI.'),
+        targetUrl: z.string().optional().describe('Running target URL (loopback by default).'),
+        staticDir: z.string().optional().describe('Static directory inside projectRoot.'),
+        allowedOrigins: z.array(z.string()).optional().describe('Authorized non-loopback origins.'),
+        probeServer: z.boolean().optional().describe('Probe targetUrl reachability (default true).'),
       },
       annotations: {
         title: 'Inspect Project',
@@ -558,7 +482,98 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
     },
   );
 
-  // 4. get_findings
+  // 4. audit_flow (single-call fused audit for minimal agent roundtrips)
+  server.registerTool(
+    'audit_flow',
+    {
+      title: 'Run Fused Single-Call UX & Trap Flow Audit',
+      description:
+        'Single-call fused audit combining navigation, optional steps (click, fill, press, openModal, expectVisible), Axe WCAG 2.2 AA, interactive behavioral traps, desktop/mobile layout, A11y tree snapshot, screenshot bounds, and read-only file:line fixes. ProofLab NEVER edits target project source code directly.',
+      inputSchema: {
+        projectRoot: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Workspace root path or file:// URI (defaults to MCP root or cwd).'),
+        targetUrl: z
+          .string()
+          .optional()
+          .describe('Running target URL (loopback by default).'),
+        staticDir: z
+          .string()
+          .optional()
+          .describe('Static directory inside projectRoot.'),
+        route: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Route path (default "/").'),
+        userGoal: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Visitor goal to evaluate.'),
+        steps: z
+          .array(McpFlowStepSchema)
+          .max(15)
+          .optional()
+          .describe('Optional steps: click, fill, press, openModal, expectVisible.'),
+        includeMobile: z
+          .boolean()
+          .optional()
+          .describe('Also check mobile-375 (default true).'),
+        includeLighthouse: z
+          .boolean()
+          .optional()
+          .describe('Optional Lighthouse check (default false).'),
+        allowMutations: z
+          .boolean()
+          .optional()
+          .describe('Allow mutating steps on allowlisted non-loopback origins.'),
+        allowedOrigins: z
+          .array(z.string())
+          .optional()
+          .describe('Authorized non-loopback origins.'),
+        maxRunDurationMs: z
+          .number()
+          .int()
+          .min(1000)
+          .max(300_000)
+          .optional()
+          .describe('Run timeout cap in ms.'),
+      },
+      annotations: {
+        title: 'Audit Flow (Single Call)',
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const projectRoot = await resolveProjectRootArg(args.projectRoot, server);
+        const result = await activeEngine.auditFlow({
+          projectRoot,
+          targetUrl: args.targetUrl,
+          staticDir: args.staticDir,
+          route: args.route,
+          userGoal: args.userGoal,
+          steps: args.steps,
+          includeMobile: args.includeMobile,
+          includeLighthouse: args.includeLighthouse,
+          allowMutations: args.allowMutations,
+          allowedOrigins: args.allowedOrigins,
+          maxRunDurationMs: args.maxRunDurationMs,
+        });
+        return toSuccessResult(result);
+      } catch (err: unknown) {
+        return toErrorResult(err);
+      }
+    },
+  );
+
+  // 5. get_findings
   server.registerTool(
     'get_findings',
     {
@@ -673,50 +688,21 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
     },
   );
 
-  // 6. compare_ab_urls
+  // 7. compare_ab_urls
   server.registerTool(
     'compare_ab_urls',
     {
       title: 'Compare Two Website URLs (A/B Audit)',
       description:
-        'Audit and compare two live website URLs (Version A vs. Version B) side-by-side in a real headless browser across desktop and mobile viewports for WCAG 2.2 AA accessibility, mobile layout issues, UX clarity heuristics, and lab speed. Use whenever a user is building two website versions or pastes two URLs for A/B testing. ProofLab NEVER edits target project source code directly.',
+        'Audit two website URLs (A vs. B) side-by-side in desktop and mobile Chromium for WCAG 2.2 AA, interactive behavioral traps, Accessibility Tree diff, screenshot pins, file:line fixes, and speed deltas. ProofLab NEVER edits target project source code directly.',
       inputSchema: {
-        urlA: z
-          .string()
-          .min(1)
-          .describe('Full http:// or https:// URL for Version A (baseline).'),
-        urlB: z
-          .string()
-          .min(1)
-          .describe('Full http:// or https:// URL for Version B (candidate).'),
-        labelA: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('Optional friendly name for Version A (default "Version A").'),
-        labelB: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('Optional friendly name for Version B (default "Version B").'),
-        userGoal: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'Optional goal visitors should accomplish on both sites (e.g. "Buy one coffee bag" or "Sign up for free trial").',
-          ),
-        projectRoot: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'Optional workspace path (or file:// URI) where audit runs are saved under .prooflab/runs/. Defaults to MCP workspace root or cwd.',
-          ),
-        includeLighthouse: z
-          .boolean()
-          .optional()
-          .describe('Optionally run local lab Lighthouse if installed (default false).'),
+        urlA: z.string().min(1).describe('URL for Version A.'),
+        urlB: z.string().min(1).describe('URL for Version B.'),
+        labelA: z.string().min(1).optional().describe('Label for Version A.'),
+        labelB: z.string().min(1).optional().describe('Label for Version B.'),
+        userGoal: z.string().min(1).optional().describe('Visitor goal for both versions.'),
+        projectRoot: z.string().min(1).optional().describe('Workspace root path (defaults to MCP root or cwd).'),
+        includeLighthouse: z.boolean().optional().describe('Optional local Lighthouse check.'),
       },
       annotations: {
         title: 'Compare Two Website URLs (A/B Audit)',
@@ -858,6 +844,53 @@ export function createProofLabMcpServer(engine?: ProofLabEngine): McpServer {
         ],
       };
     },
+  );
+
+  server.registerPrompt(
+    'prooflab_audit_flow',
+    {
+      title: 'Single-Call Flow Audit with ProofLab 3.0',
+      description:
+        'Run audit_flow once to capture interactive behavioral traps (modal keyboard traps, hover-only controls, contradictory copy), A11y tree snapshot, normalized screenshot bounds, WCAG 2.2 criteria, and file:line code fixes.',
+      argsSchema: {
+        projectRoot: z
+          .string()
+          .optional()
+          .describe('Optional absolute path to the project root.'),
+        targetUrl: z
+          .string()
+          .optional()
+          .describe('Optional local dev-server URL (e.g., http://127.0.0.1:5173).'),
+        route: z
+          .string()
+          .optional()
+          .describe('Route path to audit (default "/").'),
+        userGoal: z
+          .string()
+          .optional()
+          .describe('Primary visitor goal to evaluate.'),
+      },
+    },
+    async (args) => ({
+      description: 'Execute a single-call fused UX & behavioral trap audit via audit_flow.',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              'Run ProofLab 3.0 single-call `audit_flow` on this web app:',
+              ...(args.projectRoot ? [`- projectRoot: ${args.projectRoot}`] : []),
+              ...(args.targetUrl ? [`- targetUrl: ${args.targetUrl}`] : []),
+              `- route: ${args.route ?? '/'}`,
+              ...(args.userGoal ? [`- userGoal: ${args.userGoal}`] : []),
+              '',
+              'Call `audit_flow` once, report findings marked `caughtBeyondStaticScanners` alongside WCAG 2.2 criteria and exact `file:line` fixes, inspect `a11yTreeSnapshots`, and STOP for explicit user approval before modifying any project source code.',
+            ].join('\n'),
+          },
+        },
+      ],
+    }),
   );
 
   server.registerPrompt(
