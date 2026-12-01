@@ -152,6 +152,32 @@ function drawWrappedText(
   return y + linesDrawn * lineHeight;
 }
 
+/**
+ * Traces a rectangle with optional per-corner radii `[tl, tr, br, bl]` for Apple-style Proof Cards.
+ */
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: number | [number, number, number, number],
+): void {
+  const [tl, tr, br, bl] =
+    typeof radii === 'number' ? [radii, radii, radii, radii] : radii;
+  ctx.beginPath();
+  ctx.moveTo(x + tl, y);
+  ctx.lineTo(x + w - tr, y);
+  if (tr > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+  ctx.lineTo(x + w, y + h - br);
+  if (br > 0) ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+  ctx.lineTo(x + bl, y + h);
+  if (bl > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+  ctx.lineTo(x, y + tl);
+  if (tl > 0) ctx.quadraticCurveTo(x, y, x + tl, y);
+  ctx.closePath();
+}
+
 export async function renderProofCardDataUrl(
   input: ProofCardSummaryInput,
 ): Promise<string> {
@@ -182,15 +208,19 @@ export async function renderProofCardDataUrl(
   ctx.fillStyle = cCanvas;
   ctx.fillRect(0, 0, width, height);
 
+  // Top band (concentric top corners inside 20px outer frame)
+  ctx.fillStyle = cSurface;
+  traceRoundedRect(ctx, 25, 25, width - 50, 134, [19, 19, 0, 0]);
+  ctx.fill();
+
   // Outer frame
   ctx.strokeStyle = cRule;
   ctx.lineWidth = 2;
-  ctx.strokeRect(24, 24, width - 48, height - 48);
+  traceRoundedRect(ctx, 24, 24, width - 48, height - 48, 20);
+  ctx.stroke();
 
-  // Top band
-  ctx.fillStyle = cSurface;
-  ctx.fillRect(25, 25, width - 50, 134);
   ctx.strokeStyle = cRule;
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(24, 160);
   ctx.lineTo(width - 24, 160);
@@ -226,10 +256,12 @@ export async function renderProofCardDataUrl(
     isLowerIssueSide: boolean,
   ) => {
     ctx.fillStyle = cSurface;
-    ctx.fillRect(x, cardTop, cardWidth, cardHeight);
+    traceRoundedRect(ctx, x, cardTop, cardWidth, cardHeight, 16);
+    ctx.fill();
     ctx.strokeStyle = isLowerIssueSide ? cSuccess : cRule;
     ctx.lineWidth = isLowerIssueSide ? 2 : 1;
-    ctx.strokeRect(x, cardTop, cardWidth, cardHeight);
+    traceRoundedRect(ctx, x, cardTop, cardWidth, cardHeight, 16);
+    ctx.stroke();
 
     ctx.fillStyle = cAccent;
     ctx.font = `600 13px ${fontMono}`;
@@ -265,15 +297,20 @@ export async function renderProofCardDataUrl(
       const thumbY = cardTop + 148;
       const thumbW = cardWidth - 44;
       const thumbH = 236;
+      ctx.save();
+      traceRoundedRect(ctx, x + 22, thumbY, thumbW, thumbH, 12);
       ctx.fillStyle = cCanvas;
-      ctx.fillRect(x + 22, thumbY, thumbW, thumbH);
+      ctx.fill();
+      ctx.clip();
       const scale = Math.min(thumbW / img.width, thumbH / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
       ctx.drawImage(img, x + 22 + (thumbW - dw) / 2, thumbY, dw, dh);
+      ctx.restore();
       ctx.strokeStyle = cRule;
       ctx.lineWidth = 1;
-      ctx.strokeRect(x + 22, thumbY, thumbW, thumbH);
+      traceRoundedRect(ctx, x + 22, thumbY, thumbW, thumbH, 12);
+      ctx.stroke();
     } else {
       const sideFindings = input.findings.filter((f) => f.side === side).slice(0, 4);
       ctx.strokeStyle = cRule;

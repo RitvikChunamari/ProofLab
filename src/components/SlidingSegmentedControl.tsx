@@ -31,6 +31,7 @@ export interface SlidingSegmentedControlProps<T extends string> {
 
 interface IndicatorMetrics {
   offsetX: number;
+  width: number;
   scaleX: number;
   ready: boolean;
 }
@@ -55,6 +56,7 @@ export function SlidingSegmentedControl<T extends string>({
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [indicator, setIndicator] = useState<IndicatorMetrics>({
     offsetX: 0,
+    width: 0,
     scaleX: 0,
     ready: false,
   });
@@ -80,6 +82,7 @@ export function SlidingSegmentedControl<T extends string>({
       if (trackWidth > 0 && btnWidth > 0) {
         setIndicator({
           offsetX: btnLeft,
+          width: btnWidth,
           scaleX: Number((btnWidth / trackWidth).toFixed(4)),
           ready: true,
         });
@@ -106,9 +109,17 @@ export function SlidingSegmentedControl<T extends string>({
       return;
     }
 
-    const handleUpdate = () => measureGeometry();
+    let cancelled = false;
+    const handleUpdate = () => {
+      if (!cancelled) {
+        measureGeometry();
+      }
+    };
     window.addEventListener('resize', handleUpdate);
     scroller?.addEventListener('scroll', handleUpdate, { passive: true });
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(handleUpdate);
+    }
 
     let observer: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -120,6 +131,7 @@ export function SlidingSegmentedControl<T extends string>({
     }
 
     return () => {
+      cancelled = true;
       window.removeEventListener('resize', handleUpdate);
       scroller?.removeEventListener('scroll', handleUpdate);
       observer?.disconnect();
@@ -170,9 +182,16 @@ export function SlidingSegmentedControl<T extends string>({
             <span
               className="pl-seg-indicator"
               aria-hidden="true"
-              style={{
-                transform: `translateX(${indicator.offsetX}px) scaleX(${indicator.scaleX})`,
-              }}
+              style={
+                variant === 'pill'
+                  ? {
+                      width: `${indicator.width}px`,
+                      transform: `translateX(${indicator.offsetX}px)`,
+                    }
+                  : {
+                      transform: `translateX(${indicator.offsetX}px) scaleX(${indicator.scaleX})`,
+                    }
+              }
             />
           )}
 

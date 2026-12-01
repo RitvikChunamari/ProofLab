@@ -217,14 +217,14 @@ export function buildStandaloneClickTestHtml(spec: ClickTestSpec): string {
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     body { margin: 0; padding: 24px; background: #000000; color: #FAFAFA; font-family: -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.5; }
-    .shell { max-width: 920px; margin: 0 auto; border: 1px solid #2A2F3D; background: #0A0B0F; padding: 28px; }
-    .badge { display: inline-block; font-family: monospace; font-size: 12px; color: #60A5FA; border: 1px solid #60A5FA; padding: 4px 10px; margin-bottom: 12px; }
+    .shell { max-width: 920px; margin: 0 auto; border: 1px solid #2A2F3D; border-radius: 22px; background: #0A0B0F; padding: 28px; }
+    .badge { display: inline-block; font-family: monospace; font-size: 12px; color: #60A5FA; border: 1px solid #60A5FA; border-radius: 9999px; padding: 4px 12px; margin-bottom: 12px; }
     h1 { font-size: 28px; margin: 0 0 8px; }
     p { color: #D6DBE4; margin: 0 0 20px; }
-    .goal { border-left: 3px solid #60A5FA; background: #11131A; padding: 14px 18px; margin-bottom: 20px; font-size: 18px; font-weight: 600; }
-    .btn { background: #60A5FA; color: #000000; border: 1px solid #60A5FA; padding: 12px 20px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px; }
-    .btn-sec { background: transparent; color: #FAFAFA; border: 1px solid #2A2F3D; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 44px; margin-right: 8px; }
-    .stage-wrap { position: relative; border: 1px solid #2A2F3D; background: #000000; cursor: crosshair; }
+    .goal { border-left: 3px solid #60A5FA; border-radius: 12px; background: #11131A; padding: 14px 18px; margin-bottom: 20px; font-size: 18px; font-weight: 600; }
+    .btn { background: #60A5FA; color: #000000; border: 1px solid #60A5FA; border-radius: 9999px; padding: 12px 22px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px; }
+    .btn-sec { background: transparent; color: #FAFAFA; border: 1px solid #2A2F3D; border-radius: 9999px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 44px; margin-right: 8px; }
+    .stage-wrap { position: relative; border: 1px solid #2A2F3D; border-radius: 16px; overflow: hidden; background: #000000; cursor: crosshair; }
     .stage-wrap img { display: block; width: 100%; height: auto; }
     .pin { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 999px; background: #4ADE80; color: #000000; font-weight: 700; font-family: monospace; font-size: 13px; display: flex; align-items: center; justify-content: center; border: 2px solid #000000; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-top: 20px; }

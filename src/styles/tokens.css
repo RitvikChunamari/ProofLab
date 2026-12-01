@@ -99,7 +99,12 @@
   --pl-container-max: 1240px;
   --pl-gutter: clamp(16px, 3vw, 40px);
   --pl-radius-none: 0px;
-  --pl-radius-sm: 2px;
+  --pl-radius-xs: 8px;
+  --pl-radius-sm: 12px;
+  --pl-radius-md: 16px;
+  --pl-radius-lg: 22px;
+  --pl-radius-xl: 26px;
+  --pl-radius-pill: 9999px;
 
   /* Motion (Emil Kowalski exponential ease-out + Swiss editorial pacing) */
   --pl-ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);

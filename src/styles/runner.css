@@ -89,8 +89,9 @@
   font-size: var(--pl-text-xs);
   font-weight: 500;
   color: var(--pl-ink-secondary);
-  padding: var(--pl-space-1) var(--pl-space-2);
+  padding: var(--pl-space-1) var(--pl-space-3);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-pill);
   background-color: var(--pl-canvas);
 }
 
@@ -106,9 +107,9 @@
 }
 
 .pl-nav-active {
-  border-color: var(--pl-rule-strong);
-  border-bottom: 2px solid var(--pl-accent);
-  background-color: var(--pl-surface-recessed);
+  border-color: var(--pl-accent);
+  background-color: var(--pl-accent-tint);
+  color: var(--pl-ink);
   font-weight: 600;
 }
 
@@ -131,9 +132,11 @@
    ========================================================================== */
 .pl-persistent-progress {
   margin-bottom: var(--pl-space-5);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-md);
   background-color: var(--pl-surface);
+  overflow: hidden;
 }
 
 .pl-persistent-progress .pl-protocol-progress {
@@ -173,6 +176,7 @@
 .pl-progress-track {
   width: 100%;
   height: 4px;
+  border-radius: var(--pl-radius-pill);
   background-color: var(--pl-signal-neutral-track);
   overflow: hidden;
 }
@@ -211,7 +215,7 @@
 .pl-protocol-checkpoint-tick {
   width: 7px;
   height: 7px;
-  border-radius: 1px;
+  border-radius: var(--pl-radius-pill);
   border: 1px solid var(--pl-ink-muted);
   background-color: transparent;
   flex-shrink: 0;
@@ -246,8 +250,10 @@
    ========================================================================== */
 .pl-instrument-sheet {
   background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-lg);
+  overflow: hidden;
   animation: pl-panel-enter var(--pl-duration-enter) var(--pl-ease-out);
 }
 
@@ -271,8 +277,9 @@
   min-width: 0;
   padding: var(--pl-space-5);
   background-color: var(--pl-canvas);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-md);
 }
 
 .pl-rail-section-title {
@@ -347,6 +354,7 @@
   padding: var(--pl-space-5);
   background-color: var(--pl-sunlight-wash);
   border: 1px solid var(--pl-rule-strong);
+  border-radius: var(--pl-radius-md);
 }
 
 .pl-task-prompt-label {
@@ -482,8 +490,10 @@
    ========================================================================== */
 .pl-presentation-sheet {
   background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-lg);
+  overflow: hidden;
   animation: pl-panel-enter var(--pl-duration-enter) var(--pl-ease-out);
 }
 
@@ -575,6 +585,8 @@
 .pl-hud-bar {
   background-color: var(--pl-surface);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-md);
+  overflow: hidden;
 }
 
 .pl-hud-top-row {
@@ -600,7 +612,8 @@
   font-variant-numeric: tabular-nums;
   font-size: var(--pl-text-xs);
   font-weight: 600;
-  padding: var(--pl-space-1) var(--pl-space-2);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-radius: var(--pl-radius-pill);
   background-color: var(--pl-ink);
   color: var(--pl-ink-on-dark);
 }
@@ -632,6 +645,7 @@
   padding: var(--pl-space-1) var(--pl-space-3);
   background-color: var(--pl-canvas);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-pill);
 }
 
 .pl-hud-clock-icon {
@@ -667,8 +681,9 @@
 .pl-ready-gate {
   padding: var(--pl-space-8) var(--pl-space-6);
   background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-lg);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -690,6 +705,7 @@
 /* Strictly motionless neutral isolation boundary during active timed tasks */
 .pl-stage-frame {
   border: 1px solid var(--pl-rule-strong);
+  border-radius: var(--pl-radius-lg);
   background-color: var(--pl-surface);
   overflow-x: clip;
 }
@@ -715,6 +731,7 @@
   background-color: var(--pl-surface);
   border: 1px solid var(--pl-rule-strong);
   border-top: 3px solid var(--pl-signal-error);
+  border-radius: var(--pl-radius-xl);
   padding: var(--pl-space-6);
   box-shadow: 0 16px 40px var(--pl-shadow-elevated);
   animation: pl-dialog-in var(--pl-duration-enter) var(--pl-ease-out);
@@ -779,7 +796,7 @@
 .pl-hud-stage-title {
   width: fit-content;
   max-width: 100%;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-xs);
 }
 
 .pl-screen-title:focus:not(:focus-visible),

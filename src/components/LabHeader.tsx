@@ -72,6 +72,7 @@ export function LabHeader({
                   y="1.25"
                   width="13.5"
                   height="13.5"
+                  rx="2.5"
                   stroke="currentColor"
                   strokeWidth="1.25"
                 />

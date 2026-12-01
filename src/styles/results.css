@@ -21,6 +21,8 @@
   padding: var(--pl-space-3) var(--pl-space-5);
   border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-signal-warning);
+  border-radius: var(--pl-radius-md);
+  overflow: hidden;
   background-color: var(--pl-surface);
   color: var(--pl-ink);
 }
@@ -85,8 +87,10 @@
 .pl-results-sheet {
   width: 100%;
   background-color: var(--pl-surface);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-lg);
+  overflow: hidden;
 }
 
 .pl-results-grid {
@@ -189,7 +193,7 @@
   overflow-wrap: break-word;
   width: fit-content;
   max-width: 100%;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-xs);
   min-width: 0;
 }
 
@@ -374,7 +378,7 @@
   gap: var(--pl-space-1);
   background-color: var(--pl-seg-track-bg);
   border: 1px solid var(--pl-rule);
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
 }
 
 .pl-seg-variant-underline .pl-seg-track {
@@ -394,8 +398,12 @@
 .pl-seg-variant-pill .pl-seg-indicator {
   top: var(--pl-space-1);
   bottom: var(--pl-space-1);
+  width: auto;
   background-color: var(--pl-accent);
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
+  transition:
+    transform var(--pl-duration-enter) var(--pl-ease-out),
+    width var(--pl-duration-enter) var(--pl-ease-out);
 }
 
 .pl-seg-variant-underline .pl-seg-indicator {
@@ -415,7 +423,7 @@
   min-width: 44px;
   padding: var(--pl-space-2) var(--pl-space-4);
   border: 1px solid transparent;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
   background-color: transparent;
   color: var(--pl-ink-secondary);
   font-family: var(--pl-font-sans);
@@ -463,7 +471,7 @@
   justify-content: center;
   padding: 1px var(--pl-space-2);
   border: 1px solid var(--pl-rule);
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
   background-color: var(--pl-canvas);
   color: var(--pl-ink-secondary);
   font-family: var(--pl-font-mono);
@@ -709,6 +717,7 @@
   gap: var(--pl-space-2);
   padding: var(--pl-space-1) var(--pl-space-3);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-pill);
   font-size: var(--pl-text-xs);
   font-weight: 600;
   min-width: 0;
@@ -776,6 +785,7 @@
   height: 14px;
   background-color: var(--pl-surface-cloud);
   border: 1px solid var(--pl-rule-strong);
+  border-radius: var(--pl-radius-pill);
   overflow: hidden;
   position: relative;
 }
@@ -852,6 +862,7 @@
   padding: var(--pl-space-2) var(--pl-space-3);
   background-color: var(--pl-canvas);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-sm);
   font-size: var(--pl-text-xs);
   line-height: 1.5;
   color: var(--pl-ink-secondary);
@@ -861,6 +872,7 @@
   padding: var(--pl-space-4);
   background-color: var(--pl-canvas);
   border: 1px dashed var(--pl-rule-strong);
+  border-radius: var(--pl-radius-sm);
   display: flex;
   flex-direction: column;
   gap: var(--pl-space-2);
@@ -902,7 +914,7 @@
 .pl-error-swatch {
   width: 10px;
   height: 10px;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
   display: inline-block;
 }
 
@@ -934,6 +946,8 @@
   height: 10px;
   background-color: var(--pl-surface-cloud);
   border: 1px solid var(--pl-ink-muted);
+  border-radius: var(--pl-radius-pill);
+  overflow: hidden;
   overflow: hidden;
 }
 
@@ -1139,6 +1153,7 @@
   gap: var(--pl-space-3);
   padding: var(--pl-space-2) var(--pl-space-3);
   border: 1px solid var(--pl-signal-error);
+  border-radius: var(--pl-radius-md);
   background-color: var(--pl-signal-error-bg);
 }
 

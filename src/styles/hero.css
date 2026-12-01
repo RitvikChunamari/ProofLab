@@ -217,9 +217,9 @@
 .pl-hero-rail {
   margin-top: var(--pl-space-1);
   background-color: var(--pl-topo-surface-veil);
+  border: 1px solid var(--pl-rule);
   border-top: 2px solid var(--pl-rule-strong);
-  border-bottom: 1px solid var(--pl-rule);
-  border-left: 1px solid var(--pl-rule-subtle);
+  border-radius: var(--pl-radius-lg);
   padding: var(--pl-space-4) var(--pl-space-5);
   box-shadow: 0 1px 0 var(--pl-rule-subtle);
   min-width: 0;
@@ -249,6 +249,7 @@
   padding: 2px var(--pl-space-2);
   background-color: var(--pl-sunlight-wash);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-pill);
   font-family: var(--pl-font-mono);
   font-size: var(--pl-text-xs);
   font-weight: 500;
@@ -357,6 +358,7 @@
   height: 10px;
   display: inline-block;
   border: 1px solid var(--pl-rule-strong);
+  border-radius: var(--pl-radius-pill);
 }
 
 .pl-swatch-spectacle {
@@ -373,6 +375,8 @@
   min-width: 0;
   background-color: var(--pl-surface);
   border: 1px solid var(--pl-rule-strong);
+  border-radius: var(--pl-radius-lg);
+  overflow: hidden;
 }
 
 .pl-compare-topbar {
@@ -492,7 +496,7 @@
   font-family: var(--pl-font-sans);
   font-size: var(--pl-text-xs);
   font-weight: 600;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
 }
 
 .pl-preview-tag-light {
@@ -552,6 +556,7 @@
   padding: var(--pl-space-4);
   background-color: var(--pl-canvas);
   border: 1px solid var(--pl-rule);
+  border-radius: var(--pl-radius-md);
 }
 
 .pl-preview-price {
@@ -569,7 +574,7 @@
   font-size: var(--pl-text-xs);
   font-weight: 600;
   text-align: center;
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
 }
 
 .pl-preview-fake-cta-utility {
@@ -603,6 +608,7 @@
   padding: var(--pl-space-1) var(--pl-space-2);
   background-color: var(--pl-preview-dark-gold-wash);
   border: 1px solid var(--pl-preview-dark-border);
+  border-radius: var(--pl-radius-xs);
   font-family: var(--pl-font-mono);
   font-size: var(--pl-text-xs);
   color: var(--pl-preview-dark-gold);
@@ -658,6 +664,7 @@
 
 .pl-preview-chip {
   padding: 2px var(--pl-space-2);
+  border-radius: var(--pl-radius-pill);
   font-family: var(--pl-font-mono);
   font-size: var(--pl-text-xs);
 }
@@ -698,7 +705,7 @@
   background-color: var(--pl-surface);
   color: var(--pl-ink);
   border: 2px solid var(--pl-rule-strong);
-  border-radius: var(--pl-radius-sm);
+  border-radius: var(--pl-radius-pill);
   box-shadow: 0 2px 10px var(--pl-shadow-elevated);
   z-index: 5;
   cursor: ew-resize;
