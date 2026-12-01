@@ -825,6 +825,13 @@ export function AuditDashboard({
         return;
       }
       const payload: unknown = await response.json();
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        (payload as Record<string, unknown>).mode === 'public-edge'
+      ) {
+        return;
+      }
       setBridgeConnected(true);
       const bridgeReports = extractBridgeReports(payload);
       if (bridgeReports.length > 0) {

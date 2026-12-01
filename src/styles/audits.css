@@ -1271,6 +1271,35 @@
   }
 }
 
+@media (max-width: 560px) {
+  .pl-workbench-bar,
+  .pl-workbench-tabs {
+    width: 100%;
+  }
+
+  .pl-workbench-tabs .pl-seg-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    overflow: visible;
+  }
+
+  .pl-workbench-tabs .pl-seg-btn {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .pl-workbench-tabs .pl-seg-indicator,
+  .pl-workbench-tabs::after {
+    display: none;
+  }
+
+  .pl-workbench-tabs .pl-seg-btn[aria-selected='true'] {
+    background-color: var(--pl-accent);
+    color: var(--pl-ink-on-accent);
+  }
+}
+
 /* ==========================================================================
    Reduced Motion Discipline (0ms transitions, no animations)
    ========================================================================== */
