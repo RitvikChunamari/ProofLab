@@ -109,7 +109,7 @@ test.describe('ProofLab E2E BDD Journeys, Accessibility & Resilience', () => {
     // Overview landing page assertions (including above-the-fold hero & calibration ledger at 1280x800)
     const overviewHeading = page.getByRole('heading', { level: 1 });
     await expect(overviewHeading).toBeVisible();
-    await expect(page.getByText(/real completion time|see if a website actually works/i).first()).toBeVisible();
+    await expect(page.getByText(/Audit one page or compare two versions/i).first()).toBeVisible();
     await expect(page.getByText(/stays in (this|your) browser/i).first()).toBeVisible();
     const startBtn = page.getByRole('button', { name: 'Try the 2-minute test' });
     await expect(startBtn).toBeVisible();
@@ -120,7 +120,7 @@ test.describe('ProofLab E2E BDD Journeys, Accessibility & Resilience', () => {
     for (const [label, loc] of [
       ['Overview H1', overviewHeading],
       ['Start CTA', startBtn],
-      ['Calibration Ledger', calibrationLedger]
+      ['Audit CTA', page.getByRole('button', { name: 'Audit a page' })]
     ] as const) {
       const box = await loc.boundingBox();
       expect(box, `${label} bounding box must exist`).not.toBeNull();
@@ -808,7 +808,7 @@ test.describe('ProofLab E2E BDD Journeys, Accessibility & Resilience', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/audits');
-    await expect(page.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Website audits/i })).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Desktop 1280 /audits');
     await runAxeAudit(page, 'Desktop 1280 /audits');
 

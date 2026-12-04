@@ -51,6 +51,12 @@ ProofLab is a local-first empirical UX usability laboratory that tests whether A
   - Root `/` history path assumption for static SPA routes (`/`, `/presentation`, `/results`); `?order=AB|BA` query parameters are now preserved across transitions and browser `popstate` Back/Forward works cleanly outside active runs.
   - Arbitrary external third-party URLs are intentionally out of scope in MVP due to browser `X-Frame-Options`, CSP `frame-ancestors`, and SOP restrictions.
 
+## Current Website Direction (December 4, 2026)
+
+The user approved the Spark-inspired pink, white, and black redesign and requested publication. Public Sans is self-hosted as the open-source substitute for licensed Suisse; oversized tight headlines, pill navigation, flat surfaces, and actual audit evidence replace the former AMOLED landing. Color literals remain confined to `src/styles/tokens.css`. Sacred v1 files remain unchanged.
+
+This is a website-only release; the separate unfinished local single-page audit backend is not included. Hosted single-page setup routes visitors to the existing MCP assistant workflow. The production Pages deployment retains the prior A/B edge service and pins its static bundle to an exact `pages-dist` commit. See `docs/website-release-2026-12-04.md` for the release boundary, deployment procedure, and inherited dependency advisories.
+
 ## Verification Commands
 - `npm test` (v1 + `/audits` component BDD tests, Vitest jsdom)
 - `npm run test:v2` (ProofLab 2.0 core, adapter-web, MCP, CLI, skill host-compat, and BDD Examples A-H suites, Vitest node)

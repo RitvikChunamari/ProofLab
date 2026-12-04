@@ -404,6 +404,7 @@ export function App(): React.JSX.Element {
   return (
     <div
       className="pl-app-shell"
+      data-landing={isLandingOverview || undefined}
       data-reduce-motion={reducedMotion ? 'true' : 'false'}
     >
       <LabHeader

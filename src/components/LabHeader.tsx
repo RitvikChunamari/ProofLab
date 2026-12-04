@@ -91,7 +91,7 @@ export function LabHeader({
           ) : (
             <span className="pl-lab-brand">ProofLab</span>
           )}
-          <span className="pl-lab-index">Website Usability Lab</span>
+          <span className="pl-lab-index pl-sr-only">Website Usability Lab</span>
         </div>
 
         <div

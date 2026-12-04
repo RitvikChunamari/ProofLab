@@ -186,7 +186,7 @@ describe('RunnerFlow components', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /Pretty isn't always easy to use\. ProofLab — See if a website actually works for real people/i,
+        name: /Find what makes a page hard to use/i,
       }),
     ).toBeInTheDocument();
     expect(

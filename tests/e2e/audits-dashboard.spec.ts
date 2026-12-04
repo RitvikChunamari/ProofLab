@@ -72,7 +72,7 @@ test.describe('ProofLab Site Audits (/audits — Paste Two URLs & Connect MCP)',
     await page.goto('/audits');
 
     await expect(
-      page.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
+      page.getByRole('heading', { level: 1, name: /Website audits/i }),
     ).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
@@ -87,6 +87,8 @@ test.describe('ProofLab Site Audits (/audits — Paste Two URLs & Connect MCP)',
       .analyze();
     expect(initialAxe.violations).toEqual([]);
 
+    await expect(page.getByRole('tab', { name: /Audit one page/i })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: /Paste Two URLs/i }).click();
     // Fill example URLs and run two-URL A/B comparison
     await page.getByRole('button', { name: /Try Example Links/i }).click();
     await page.getByRole('button', { name: /Compare Version A vs\. B/i }).click();

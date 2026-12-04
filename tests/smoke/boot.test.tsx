@@ -6,12 +6,13 @@ import heroCss from '../../src/styles/hero.css?raw';
 import runnerCss from '../../src/styles/runner.css?raw';
 import resultsCss from '../../src/styles/results.css?raw';
 import auditsCss from '../../src/styles/audits.css?raw';
+import pageAuditCss from '../../src/styles/page-audit.css?raw';
 
 describe('ProofLab boot smoke check', () => {
   it('renders the ProofLab banner landmark and heading', () => {
     render(<App />);
     expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /ProofLab/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Find what makes a page hard to use/i })).toBeInTheDocument();
   });
 
   it('enforces design-token purity with zero raw hex/rgb literals outside tokens.css and defines :active press feedback', () => {
@@ -21,6 +22,7 @@ describe('ProofLab boot smoke check', () => {
       ['runner.css', runnerCss],
       ['results.css', resultsCss],
       ['audits.css', auditsCss],
+      ['page-audit.css', pageAuditCss],
     ];
     const rawColorPattern = /#[0-9a-fA-F]{3,8}\b|rgba?\(/g;
 

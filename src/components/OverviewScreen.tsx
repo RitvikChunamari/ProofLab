@@ -1,8 +1,6 @@
 import { assignPresentationOrder } from '../domain/experimentEngine';
 import { VESPERA_STUDY } from '../domain/studyDefinition';
 import { ClaimEvidenceCompare } from './ClaimEvidenceCompare';
-import { CurtainHeadline } from './CurtainHeadline';
-import { LuminousTopography } from './LuminousTopography';
 import '../styles/runner.css';
 
 export interface OverviewScreenProps {
@@ -19,27 +17,9 @@ export interface OverviewScreenProps {
   onInspectAudits?: () => void;
 }
 
-const HERO_HEADLINE_LINES = [
-  { text: "Pretty isn't always", tone: 'primary' as const },
-  {
-    text: 'easy to use.',
-    emphasisWord: 'use.',
-    tone: 'accent' as const,
-  },
-  {
-    text: 'ProofLab — See if a website actually works for real people',
-    tone: 'sub' as const,
-  },
-];
-
-/**
- * Public-facing Heavenly Swiss landing experience introducing ProofLab in plain,
- * friendly English for everyday visitors alongside its automatic website checks.
- */
 export function OverviewScreen({
   sessionCount,
   queryOrder = null,
-  reducedMotion = false,
   sharedCollectionStatus,
   onStartExperiment,
   onInspectResults,
@@ -50,138 +30,34 @@ export function OverviewScreen({
 
   return (
     <div className="pl-landing">
-      {/* BAND 1: Monumental Swiss-Editorial Hero + Luminous Architectural Topography */}
-      <section
-        className="pl-hero-band"
-        aria-labelledby="pl-overview-heading"
-      >
-        <LuminousTopography reducedMotion={reducedMotion} />
-
-        <div className="pl-container pl-hero-inner">
-          <div className="pl-hero-index-strip" aria-hidden="true">
-            <span className="pl-hero-coord">
-              LIVE 2-MINUTE WEBSITE TEST
-            </span>
-            <div className="pl-hero-coord-group">
-              <span className="pl-hero-coord">TRY 2 DESIGNS</span>
-              <span className="pl-hero-coord">NO SIGN-UP</span>
-              <span className="pl-hero-coord">STAYS PRIVATE</span>
-            </div>
-          </div>
-
-          <div className="pl-hero-grid">
-            <div className="pl-hero-statement">
-              <CurtainHeadline
-                id="pl-overview-heading"
-                className="pl-hero-display"
-                lines={HERO_HEADLINE_LINES}
-              />
-
-              <p className="pl-hero-lead">
-                AI can build a flashy website in seconds — but flashy pages
-                often hide the buttons people actually need. Try a quick
-                2-minute comparison of two coffee shops right here, or check
-                your own website for confusing flows automatically.
-              </p>
-
+      <section className="pl-proof-hero" aria-labelledby="pl-overview-heading">
+        <div className="pl-container">
+          <div className="pl-proof-hero-grid">
+            <div className="pl-proof-statement">
+              <svg className="pl-hero-emblem" viewBox="0 0 48 48" aria-hidden="true" fill="none">
+                <rect x="10" y="12" width="28" height="24" rx="4" />
+                <path d="M24 12v24m-8-13h3m-3 5h3m10-3 3 3 3-6" />
+              </svg>
+              <h1 id="pl-overview-heading">Find what makes a page hard to use.</h1>
+              <p className="pl-hero-lead">Try the same task on two websites and see which design gets in your way.</p>
               <div className="pl-hero-cta-row">
-                <button
-                  type="button"
-                  className="pl-btn pl-btn-primary pl-btn-hero"
-                  onClick={onStartExperiment}
-                >
-                  <span>Try the 2-minute test</span>
-                  <svg
-                    className="pl-btn-arrow"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path
-                      d="M3 8H13M13 8L9 4M13 8L9 12"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  className="pl-btn pl-btn-secondary"
-                  onClick={onInspectResults}
-                >
-                  See Results ({sessionCount})
-                </button>
-
-                {onInspectAudits && (
-                  <button
-                    type="button"
-                    className="pl-btn pl-btn-quiet"
-                    onClick={onInspectAudits}
-                  >
-                    Check Your Own Site
-                  </button>
-                )}
-
-                {onInspectPresentation && !onInspectAudits && (
-                  <button
-                    type="button"
-                    className="pl-btn pl-btn-quiet"
-                    onClick={onInspectPresentation}
-                  >
-                    How It Works
-                  </button>
-                )}
+                <button type="button" className="pl-btn pl-btn-primary pl-btn-hero" onClick={onStartExperiment}>Try the 2-minute test</button>
+                {onInspectAudits && <button type="button" className="pl-btn pl-btn-quiet" onClick={onInspectAudits}>Audit a page</button>}
+                {!onInspectAudits && onInspectPresentation && <button type="button" className="pl-btn pl-btn-quiet" onClick={onInspectPresentation}>How it works</button>}
               </div>
             </div>
-
-            <aside
-              className="pl-hero-rail"
-              data-testid="calibration-ledger"
-              aria-label="Quick overview of the live test"
-            >
-              <div className="pl-rail-header">
-                <h2 className="pl-rail-heading">What You&apos;ll Do</h2>
-                <span className="pl-rail-status-pill">2 min · Free</span>
+            <figure className="pl-proof-evidence">
+              <figcaption><span>Example report</span><span>Local browser audit</span></figcaption>
+              <img src="/evidence/contact-audit.png" alt="The Northline Coffee demo contact page, with an icon-only contact button" width="1440" height="900" />
+              <div className="pl-proof-finding">
+                <span className="pl-page-severity" data-severity="critical">Critical</span>
+                <h2>The contact button has no accessible name</h2>
+                <p>Give it a label, so a screen reader can tell people what it does.</p>
               </div>
-
-              <dl className="pl-ledger-dl">
-                <div className="pl-ledger-row">
-                  <dt className="pl-ledger-dt">Your goal</dt>
-                  <dd className="pl-ledger-dd">Order 1 bag of coffee</dd>
-                </div>
-                <div className="pl-ledger-row">
-                  <dt className="pl-ledger-dt">Websites to try</dt>
-                  <dd className="pl-ledger-dd">2 mystery designs (Order {nextOrder})</dd>
-                </div>
-                <div className="pl-ledger-row">
-                  <dt className="pl-ledger-dt">Tests finished</dt>
-                  <dd className="pl-ledger-dd">{sessionCount}</dd>
-                </div>
-                <div className="pl-ledger-row">
-                  <dt className="pl-ledger-dt">Your privacy</dt>
-                  <dd className="pl-ledger-dd">
-                    {sharedCollectionStatus?.configured
-                      ? 'Saved locally + optional anonymous stats'
-                      : 'Saved only on this device'}
-                  </dd>
-                </div>
-              </dl>
-
-              <p className="pl-rail-note">
-                We shuffle which design appears first and hide their names until
-                the end so your results stay completely fair.
-              </p>
-            </aside>
+            </figure>
           </div>
         </div>
       </section>
-
       {/* BAND 2: Interactive A/B Visual Showcase */}
       <section
         className="pl-compare-band"
@@ -232,7 +108,46 @@ export function OverviewScreen({
             </dl>
           </div>
 
-          <ClaimEvidenceCompare />
+          <div className="pl-experiment-preview"><ClaimEvidenceCompare />
+            <aside
+              className="pl-hero-rail"
+              data-testid="calibration-ledger"
+              aria-label="Quick overview of the live test"
+            >
+              <div className="pl-rail-header">
+                <h2 className="pl-rail-heading">What You&apos;ll Do</h2>
+                <span className="pl-rail-status-pill">Free 2-minute test</span>
+              </div>
+
+              <dl className="pl-ledger-dl">
+                <div className="pl-ledger-row">
+                  <dt className="pl-ledger-dt">Your goal</dt>
+                  <dd className="pl-ledger-dd">Order 1 bag of coffee</dd>
+                </div>
+                <div className="pl-ledger-row">
+                  <dt className="pl-ledger-dt">Websites to try</dt>
+                  <dd className="pl-ledger-dd">2 mystery designs (Order {nextOrder})</dd>
+                </div>
+                <div className="pl-ledger-row">
+                  <dt className="pl-ledger-dt">Tests finished</dt>
+                  <dd className="pl-ledger-dd">{sessionCount}</dd>
+                </div>
+                <div className="pl-ledger-row">
+                  <dt className="pl-ledger-dt">Your privacy</dt>
+                  <dd className="pl-ledger-dd">
+                    {sharedCollectionStatus?.configured
+                      ? 'Saved locally + optional anonymous stats'
+                      : 'Saved only on this device'}
+                  </dd>
+                </div>
+              </dl>
+
+              <p className="pl-rail-note">
+                We alternate which design appears first and hide the names until the end.
+              </p>
+            </aside>
+            <button type="button" className="pl-btn pl-btn-secondary" onClick={onInspectResults}>See Results ({sessionCount})</button>
+          </div>
         </div>
       </section>
 
@@ -479,6 +394,18 @@ export function OverviewScreen({
         </div>
       </section>
 
+      <section className="pl-tools-band" aria-labelledby="pl-tools-heading">
+        <div className="pl-container pl-chapter-grid">
+          <div><h2 id="pl-tools-heading" className="pl-chapter-heading">When to use each tool</h2><p className="pl-chapter-copy">Audit one page or compare two versions. See what the browser found, who it affects, and what to fix first.</p></div>
+          <dl className="pl-tool-list">
+            <div><dt>ProofLab</dt><dd>Start with a URL and get a prioritized report without writing a test suite. ProofLab uses Playwright and axe, and adds layout and keyboard observations, screenshots, and suggested fixes.</dd></div>
+            <div><dt><a href="https://playwright.dev/docs/intro">Playwright</a></dt><dd>Write custom regression tests for workflows like checkout or sign-in. You choose the steps and what should happen.</dd></div>
+            <div><dt><a href="https://developer.chrome.com/docs/lighthouse/overview">Lighthouse</a></dt><dd>Use its performance diagnostics to investigate slow loads, large resources, and other page-speed problems.</dd></div>
+            <div><dt><a href="https://github.com/dequelabs/axe-core">axe</a></dt><dd>Run focused automated accessibility rules in a development or test pipeline. Follow up with manual and human testing.</dd></div>
+          </dl>
+        </div>
+      </section>
+
       {/* BAND 4: Honest Answers, Privacy & Checking Your Own Website */}
       <section
         className="pl-integrity-band"
@@ -509,7 +436,7 @@ export function OverviewScreen({
               <p className="pl-integrity-copy">
                 {sharedCollectionStatus?.configured
                   ? `${sharedCollectionStatus.summary} Everything stays in your browser with zero accounts or tracking.`
-                  : 'Everything stays in your browser — zero accounts, zero ads, and zero tracking. Already have two versions of a website? Open Site Audits above to paste two links or connect your AI assistant via MCP.'}
+                  : 'Everything stays in your browser — zero accounts, zero ads, and zero tracking. For automated checks, open Site Audits. Browsing records and automated reports are separate from human test results.'}
               </p>
             </div>
           </div>

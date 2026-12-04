@@ -374,7 +374,7 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
     vi.restoreAllMocks();
   });
 
-  it('renders user-friendly Paste Two URLs workbench by default with zero JSON upload wall and clear epistemic isolation', async () => {
+  it('opens one-page mode by default and preserves two-URL mode with zero JSON upload wall and clear epistemic isolation', async () => {
     const consoleErrorSpy = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
@@ -389,10 +389,12 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
+        screen.getByRole('heading', { level: 1, name: /Website audits/i }),
       ).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('tab', { name: 'Audit one page' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.setup().click(screen.getByRole('tab', { name: /Paste Two URLs/i }));
     expect(screen.getByLabelText(/Version A URL/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Version B URL/i)).toBeInTheDocument();
     expect(
@@ -423,6 +425,7 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
     });
 
     render(<AuditDashboard />);
+    await user.click(screen.getByRole('tab', { name: /Paste Two URLs/i }));
 
     // Submitting empty form shows friendly plain-English alert
     await user.click(
@@ -512,12 +515,12 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
       comparison: undefined,
     });
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ reports: [first, second] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const payload = String(input).endsWith('/audit-page')
+        ? { mode: 'local-playwright' }
+        : { reports: [first, second] };
+      return Response.json(payload);
+    });
 
     render(<AuditDashboard />);
 
@@ -600,7 +603,7 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
     expect(window.location.pathname).toBe('/audits');
     expect(auditsNavBtn).toHaveAttribute('aria-current', 'page');
     expect(
-      screen.getByRole('heading', { level: 1, name: /Compare Any Two Websites/i }),
+      screen.getByRole('heading', { level: 1, name: /Website audits/i }),
     ).toBeInTheDocument();
     expect(window.localStorage.getItem(PROOFLAB_STORAGE_KEY)).toBe(
       sentinelPayload,
@@ -614,7 +617,7 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /Pretty isn't always easy to use\. ProofLab — See if a website actually works for real people/i,
+        name: /Find what makes a page hard to use/i,
       }),
     ).toBeInTheDocument();
 
@@ -731,6 +734,7 @@ describe('AuditDashboard (ProofLab A/B Site Auditor — Paste 2 URLs + MCP)', ()
 
     render(<AuditDashboard />);
 
+    await user.click(screen.getByRole('tab', { name: /Paste Two URLs/i }));
     await user.click(screen.getByRole('button', { name: /Try Example Links/i }));
     await user.click(screen.getByRole('button', { name: /Compare Version A vs\. B/i }));
 

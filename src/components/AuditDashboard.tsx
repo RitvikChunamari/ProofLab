@@ -8,6 +8,7 @@ import {
 import '../styles/results.css';
 import '../styles/audits.css';
 import { AbUrlAuditPanel } from './AbUrlAuditPanel';
+import { SinglePageAuditPanel } from './SinglePageAuditPanel';
 import { AuditMcpSetup } from './AuditMcpSetup';
 import { HumanClickTestPanel } from './HumanClickTestPanel';
 import {
@@ -809,7 +810,7 @@ function ArtifactPreviewFrame({
   );
 }
 
-type AuditWorkbenchMode = 'urls' | 'mcp' | 'clicktest';
+type AuditWorkbenchMode = 'page' | 'urls' | 'mcp' | 'clicktest';
 
 /**
  * ProofLab Site Audits Dashboard (/audits).
@@ -826,7 +827,7 @@ export function AuditDashboard({
   const [entries, setEntries] = useState<LoadedReportEntry[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [bridgeConnected, setBridgeConnected] = useState(false);
-  const [workbenchMode, setWorkbenchMode] = useState<AuditWorkbenchMode>('urls');
+  const [workbenchMode, setWorkbenchMode] = useState<AuditWorkbenchMode>('page');
   const [activeTab, setActiveTab] = useState<AuditTabId>('overview');
   const [bucketFilter, setBucketFilter] = useState<FindingBucketFilter>('all');
   const [severityFilter, setSeverityFilter] =
@@ -1054,6 +1055,7 @@ export function AuditDashboard({
     readonly SegmentedOption<AuditWorkbenchMode>[]
   >(
     () => [
+      { value: 'page', label: 'Audit one page', panelId: 'pl-audit-workbench-page' },
       {
         value: 'urls',
         label: 'Paste Two URLs (A vs. B)',
@@ -1083,37 +1085,30 @@ export function AuditDashboard({
       <div className="pl-audit-sheet">
         {/* Hero Header + Two-Mode User-Friendly Workbench (Paste 2 URLs OR Connect MCP) */}
         <div className="pl-audit-band pl-audit-hero-band">
-          <div className="pl-audit-eyebrow-row">
-            <span className="pl-audit-index">
-              PROOFLAB A/B SITE AUDITOR · MCP &amp; LIVE URLS
-            </span>
-            <div className="pl-audit-badge-row">
-              <span
-                className={`pl-badge ${
-                  bridgeConnected ? 'pl-badge-success' : 'pl-badge-accent'
-                }`}
-              >
-                {bridgeConnected
-                  ? 'Connected to Local Browser Engine'
-                  : 'Live URL & MCP Ready'}
-              </span>
-              <span className="pl-badge">Separate From Human Tests</span>
-            </div>
-          </div>
-
           <h1
             id="pl-audit-heading"
             ref={headingRef}
             tabIndex={-1}
             className="pl-audit-title"
           >
-            Compare Any Two Websites
+            Website audits
           </h1>
           <p className="pl-audit-lead">
-            Paste two links for Version A and Version B to audit them side by
-            side right now — or connect ProofLab MCP to your AI coding assistant
-            so it tests every page automatically while you build.
+            Check a single page, compare two versions, or ask real people where they would click first.
           </p>
+
+          <div className="pl-audit-badge-row">
+            <span
+              className={`pl-badge ${
+                bridgeConnected ? 'pl-badge-success' : 'pl-badge-accent'
+              }`}
+            >
+              {bridgeConnected
+                ? 'Connected to Local Browser Engine'
+                : 'Hosted dashboard'}
+            </span>
+            <span className="pl-badge">Separate From Human Tests</span>
+          </div>
 
           <div className="pl-workbench-bar">
             <SlidingSegmentedControl
@@ -1128,11 +1123,15 @@ export function AuditDashboard({
             />
           </div>
 
-          {workbenchMode === 'urls' ? (
+          {workbenchMode === 'page' ? (
+            <div id="pl-audit-workbench-page" role="tabpanel" aria-labelledby="pl-workbench-page" className="pl-workbench-panel">
+              <SinglePageAuditPanel onSetup={() => setWorkbenchMode('mcp')} />
+            </div>
+          ) : workbenchMode === 'urls' ? (
             <div
               id="pl-audit-workbench-urls"
               role="tabpanel"
-              aria-labelledby="pl-workbench-tab-urls"
+              aria-labelledby="pl-workbench-urls"
               className="pl-workbench-panel"
             >
               <AbUrlAuditPanel
@@ -1149,7 +1148,7 @@ export function AuditDashboard({
             <div
               id="pl-audit-workbench-mcp"
               role="tabpanel"
-              aria-labelledby="pl-workbench-tab-mcp"
+              aria-labelledby="pl-workbench-mcp"
               className="pl-workbench-panel"
             >
               <AuditMcpSetup />
@@ -1158,7 +1157,7 @@ export function AuditDashboard({
             <div
               id="pl-audit-workbench-clicktest"
               role="tabpanel"
-              aria-labelledby="pl-workbench-tab-clicktest"
+              aria-labelledby="pl-workbench-clicktest"
               className="pl-workbench-panel"
             >
               <HumanClickTestPanel />

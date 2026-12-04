@@ -1,47 +1,49 @@
-/* Hallmark · mode: redesign · genre: editorial · scope: app · surface: amoled-obsidian */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · True AMOLED #000000 Swiss Editorial canvas, crisp WCAG AAA high-contrast ceramic white + clear sky cobalt, zero creepy glow */
-/* Hallmark · waive 23 · sky cobalt accent reserved strictly for primary action, focus, and telemetry signal */
+/* Hallmark · redesign: full · theme: Spark-inspired · signature: real audit evidence */
+/* Hallmark · critique: one typographic hero, flat surfaces, contrast-safe controls */
 
 :root {
-  color-scheme: dark;
-  /* Swiss AMOLED High-Contrast Palette (true #000000 OLED canvas, architectural obsidian sheets, ceramic white ink, friendly clear sky cobalt) */
-  --pl-canvas: #000000;
-  --pl-surface: #0A0B0F;
-  --pl-surface-cloud: #11131A;
-  --pl-surface-recessed: #171A23;
-  --pl-header-glass: rgba(0, 0, 0, 0.92);
-  --pl-ink: #FAFAFA;
-  --pl-ink-secondary: #D6DBE4;
-  --pl-ink-muted: #A9B2C3;
-  --pl-ink-on-accent: #000000;
-  --pl-ink-on-dark: #000000;
-  --pl-rule: #2A2F3D;
-  --pl-rule-subtle: #1D212C;
-  --pl-rule-strong: #E4E8F0;
-  --pl-backdrop: rgba(0, 0, 0, 0.82);
-  --pl-shadow-subtle: rgba(0, 0, 0, 0.35);
-  --pl-shadow-elevated: rgba(0, 0, 0, 0.55);
-  --pl-selection-bg: #1D3B6E;
-
-  /* Functional Signal & Precision Highlight Colors (WCAG AAA calibrated on #000000 & #0A0B0F) */
-  --pl-accent: #60A5FA;
-  --pl-accent-hover: #85BCFF;
-  --pl-accent-tint: #0B192E;
-  --pl-sunlight: #F7D459;
-  --pl-sunlight-wash: #1E1807;
-  --pl-signal-success: #4ADE80;
-  --pl-signal-success-bg: #072013;
-  --pl-signal-error: #FF6B6B;
-  --pl-signal-error-hover: #FF8A8A;
-  --pl-signal-error-bg: #260B0E;
-  --pl-signal-warning: #F7C948;
-  --pl-signal-warning-bg: #211805;
-  --pl-signal-neutral-track: #232734;
-  --pl-signal-noise-band: rgba(96, 165, 250, 0.14);
-  --pl-signal-noise-rule: rgba(96, 165, 250, 0.52);
-  --pl-seg-track-bg: #141720;
-  --pl-seg-hover-bg: rgba(255, 255, 255, 0.08);
-  --pl-seg-fade-edge: rgba(10, 11, 15, 0.96);
+  color-scheme: light;
+  --pl-canvas: #FFFFFF;
+  --pl-surface: #FFFFFF;
+  --pl-surface-cloud: #F2F1F3;
+  --pl-surface-recessed: #EAE8EB;
+  --pl-header-glass: #F2F1F3;
+  --pl-ink: #000000;
+  --pl-ink-secondary: #393439;
+  --pl-ink-muted: #605961;
+  --pl-ink-on-accent: #FFFFFF;
+  --pl-ink-on-dark: #FFFFFF;
+  --pl-rule: #D4CFD5;
+  --pl-rule-subtle: #E6E1E7;
+  --pl-rule-strong: #776F79;
+  --pl-backdrop: rgba(0, 0, 0, 0.58);
+  --pl-shadow-subtle: rgba(0, 0, 0, 0.08);
+  --pl-shadow-elevated: rgba(0, 0, 0, 0.16);
+  --pl-selection-bg: #FF99FF;
+  --pl-spark-pink: #FFD0FF;
+  --pl-spark-hot: #FF99FF;
+  --pl-spark-lime: #D2F487;
+  --pl-spark-black: #000000;
+  --pl-spark-white: #FFFFFF;
+  --pl-spark-dark-muted: #D4CFD5;
+  --pl-accent: #762463;
+  --pl-accent-hover: #5A1B4D;
+  --pl-accent-tint: #FDE4FA;
+  --pl-sunlight: #79510E;
+  --pl-sunlight-wash: #FFF0C9;
+  --pl-signal-success: #17613B;
+  --pl-signal-success-bg: #E1F5E8;
+  --pl-signal-error: #9A1634;
+  --pl-signal-error-hover: #761027;
+  --pl-signal-error-bg: #FFE8ED;
+  --pl-signal-warning: #79510E;
+  --pl-signal-warning-bg: #FFF0C9;
+  --pl-signal-neutral-track: #DED8DF;
+  --pl-signal-noise-band: rgba(118, 36, 99, 0.14);
+  --pl-signal-noise-rule: rgba(118, 36, 99, 0.52);
+  --pl-seg-track-bg: #F2F1F3;
+  --pl-seg-hover-bg: rgba(0, 0, 0, 0.08);
+  --pl-seg-fade-edge: #FFFFFF;
 
   /* Hero Luminous Topography Field Tokens (subtle silver-point drafting lines on matte black — calm, architectural, never creepy) */
   --pl-topo-stroke-major: rgba(255, 255, 255, 0.11);
@@ -64,8 +66,8 @@
   --pl-preview-light-badge-bg: rgba(10, 11, 15, 0.94);
 
   /* Self-Hosted Typography */
-  --pl-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --pl-font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --pl-font-sans: 'Public Sans Variable', Arial, sans-serif;
+  --pl-font-serif: var(--pl-font-sans);
   --pl-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Type Scale */
@@ -96,14 +98,14 @@
   --pl-space-16: 64px;
 
   /* Layout */
-  --pl-container-max: 1240px;
+  --pl-container-max: 1374px;
   --pl-gutter: clamp(16px, 3vw, 40px);
   --pl-radius-none: 0px;
   --pl-radius-xs: 8px;
   --pl-radius-sm: 12px;
   --pl-radius-md: 16px;
-  --pl-radius-lg: 22px;
-  --pl-radius-xl: 26px;
+  --pl-radius-lg: 20px;
+  --pl-radius-xl: 25px;
   --pl-radius-pill: 9999px;
 
   /* Motion (Emil Kowalski exponential ease-out + Swiss editorial pacing) */
