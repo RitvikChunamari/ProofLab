@@ -16,6 +16,12 @@
 .pl-tool-list dd { margin: 0; color: var(--pl-ink-secondary); }
 .pl-experiment-preview { min-width: 0; display: grid; gap: var(--pl-space-4); justify-items: stretch; }
 .pl-experiment-preview > button { justify-self: start; }
+.pl-page-explainer { margin-bottom: var(--pl-space-5); }
+.pl-page-explainer h2 { margin: 0 0 var(--pl-space-3); }
+.pl-page-explainer p { max-width: 65ch; margin: 0 0 var(--pl-space-3); color: var(--pl-ink-secondary); line-height: 1.5; }
+.pl-page-more { margin-top: var(--pl-space-6); padding-top: var(--pl-space-4); border-top: 1px solid var(--pl-rule); }
+.pl-page-more p { margin: 0 0 var(--pl-space-3); color: var(--pl-ink-secondary); }
+.pl-page-report .pl-page-severity { font-family: var(--pl-font-sans); text-transform: none; letter-spacing: normal; }
 .pl-page-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--pl-space-3); }
 .pl-page-setup p { max-width: 68ch; color: var(--pl-ink-secondary); }
 .pl-page-report { display: grid; gap: var(--pl-space-5); margin-top: var(--pl-space-6); border-top: 1px solid var(--pl-rule); padding-top: var(--pl-space-5); }

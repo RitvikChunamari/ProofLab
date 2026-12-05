@@ -103,14 +103,14 @@ function stripTags(html) {
     .trim();
 }
 
-function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
+function inspectHtmlSite(label, urlObj, statusCode, responseMs, html, facts) {
   const byteLength = new TextEncoder().encode(html).byteLength;
   const findings = [];
   let accessibilityIssueCount = 0;
   let uxIssueCount = 0;
 
-  const htmlTag = html.match(/<html\b([^>]*)>/i)?.[1] || "";
-  if (!/\blang\s*=\s*["']?[a-z]{2}/i.test(htmlTag)) {
+  const htmlTag = facts ? "" : html.match(/<html\b([^>]*)>/i)?.[1] || "";
+  if (!(facts ? facts.hasLang : /\blang\s*=\s*["']?[a-z]{2}/i.test(htmlTag))) {
     accessibilityIssueCount += 1;
     findings.push({
       id: "edge-html-lang",
@@ -125,8 +125,8 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const titleText = titleMatch ? stripTags(titleMatch[1]) : "";
+  const titleMatch = facts ? null : html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const titleText = facts ? facts.titleText : titleMatch ? stripTags(titleMatch[1]) : "";
   if (!titleText) {
     accessibilityIssueCount += 1;
     findings.push({
@@ -142,7 +142,7 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  if (!/<meta\b[^>]*name\s*=\s*["']?viewport["']?[^>]*>/i.test(html)) {
+  if (!(facts ? facts.hasViewport : /<meta\b[^>]*name\s*=\s*["']?viewport["']?[^>]*>/i.test(html))) {
     uxIssueCount += 1;
     findings.push({
       id: "edge-mobile-viewport",
@@ -157,7 +157,7 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  if (!/<main\b/i.test(html) && !/role\s*=\s*["']main["']/i.test(html)) {
+  if (!(facts ? facts.hasMain : /<main\b/i.test(html) || /role\s*=\s*["']main["']/i.test(html))) {
     accessibilityIssueCount += 1;
     findings.push({
       id: "edge-main-landmark",
@@ -172,8 +172,8 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const bodyTextLower = stripTags(html).toLowerCase();
-  if (!/href\s*=\s*["']#[^"']+["'][^>]*>[^<]*(skip|main)/i.test(html) && !bodyTextLower.includes("skip to")) {
+  const bodyTextLower = (facts ? facts.plainText : stripTags(html)).toLowerCase();
+  if (!(facts ? facts.hasSkipLink : /href\s*=\s*["']#[^"']+["'][^>]*>[^<]*(skip|main)/i.test(html)) && !bodyTextLower.includes("skip to")) {
     accessibilityIssueCount += 1;
     findings.push({
       id: "edge-skip-link",
@@ -188,7 +188,7 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const h1Count = (html.match(/<h1\b/gi) || []).length;
+  const h1Count = facts ? facts.h1Count : (html.match(/<h1\b/gi) || []).length;
   if (h1Count === 0) {
     uxIssueCount += 1;
     findings.push({
@@ -204,8 +204,8 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/gi) || [];
-  let unlabeledButtons = 0;
+  const buttons = facts ? [] : html.match(/<button\b[^>]*>[\s\S]*?<\/button>/gi) || [];
+  let unlabeledButtons = facts ? facts.unlabeledButtons : 0;
   for (const btn of buttons) {
     const hasAria = /\baria-label(?:ledby)?\s*=\s*["'][^"']+["']/i.test(btn);
     const visibleText = stripTags(btn.replace(/^<button\b[^>]*>|<\/button>$/gi, ""));
@@ -227,8 +227,8 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const imgs = html.match(/<img\b[^>]*>/gi) || [];
-  let missingAlt = 0;
+  const imgs = facts ? [] : html.match(/<img\b[^>]*>/gi) || [];
+  let missingAlt = facts ? facts.missingAlt : 0;
   for (const img of imgs) {
     if (!/\balt\s*=/i.test(img)) missingAlt += 1;
   }
@@ -248,13 +248,14 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
     });
   }
 
-  const dialogs = html.match(/<(?:dialog\b[^>]*|[^>]*role\s*=\s*["'](?:dialog|alertdialog)["'][^>]*)>/gi) || [];
+  const dialogs = facts ? [] : html.match(/<(?:dialog\b[^>]*|[^>]*role\s*=\s*["'](?:dialog|alertdialog)["'][^>]*)>/gi) || [];
   const incompleteDialogs = dialogs.filter((tag) => {
     const hasName = /aria-label(?:ledby)?\s*=/i.test(tag);
     const hasModal = /^<dialog/i.test(tag) || /aria-modal\s*=\s*["']true["']/i.test(tag);
     return !hasName || !hasModal;
   });
-  if (incompleteDialogs.length > 0) {
+  const incompleteDialogCount = facts ? facts.incompleteDialogs : incompleteDialogs.length;
+  if (incompleteDialogCount > 0) {
     uxIssueCount += 1;
     findings.push({
       id: "edge-modal-markup",
@@ -262,7 +263,7 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
       severity: "serious",
       category: "clarity",
       caughtBeyondStaticScanners: true,
-      title: incompleteDialogs.length + " modal/dialog element(s) missing aria-modal or label semantics",
+      title: incompleteDialogCount + " modal/dialog element(s) missing aria-modal or label semantics",
       whyItMatters: "Without aria-modal=\"true\", an accessible name, Escape close, and focus restoration, keyboard users can escape behind open overlays.",
       howToFix: "Use native <dialog>.showModal() or set role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"...\" with Escape handling.",
       wcagCriterion: WCAG["2.1.2"],
@@ -273,7 +274,7 @@ function inspectHtmlSite(label, urlObj, statusCode, responseMs, html) {
   const promoMatches = [];
   const promoRe = /(?:save|get|up\s+to|enjoy)\s+(\d{1,2})%|(\d{1,2})%\s*(?:off|discount|savings)\b/gi;
   let m;
-  const bodyPlain = stripTags(html);
+  const bodyPlain = facts ? facts.plainText : stripTags(html);
   while ((m = promoRe.exec(bodyPlain)) !== null) {
     const pct = Number(m[1] || m[2]);
     if (Number.isFinite(pct) && !promoMatches.some((x) => x.pct === pct)) {
@@ -365,10 +366,354 @@ async function fetchPublicSiteForAudit(urlObj, selfOrigin) {
   }
 }
 
+const PAGE_AUDIT_LIMITATIONS = [
+  "Hosted HTML-only inspection works without a browser extension or local setup.",
+  "Fetches one exact URL (following safe redirects), not a whole-site crawl.",
+  "Cannot execute JavaScript or inspect client-rendered content.",
+  "Cannot test keyboard interactions, focus behavior, or rendered contrast.",
+  "Cannot capture screenshots or provide human participant proof.",
+  "Findings are automated source observations, not complete WCAG compliance or manually verified behavior.",
+];
+const PAGE_AUDIT_CHECKS = [
+  "HTML language and page title markup",
+  "Viewport metadata, main landmark, skip-link and heading markup",
+  "Image alt attributes and button label markup",
+  "Dialog semantics and potentially inconsistent promotional copy in HTML",
+];
+
+class PageAuditError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+function validatePageAuditUrl(raw) {
+  if (typeof raw !== "string" || !raw.trim() || raw.length > 4096) {
+    throw new PageAuditError(400, "Provide one public HTTP or HTTPS page URL.");
+  }
+  let url;
+  try { url = new URL(raw.trim()); } catch {
+    throw new PageAuditError(400, "Page URL is not a valid web address.");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port) {
+    throw new PageAuditError(400, "Use HTTP or HTTPS on its default port, without embedded credentials.");
+  }
+  const host = url.hostname.toLowerCase().replace(/\.+$/, "");
+  // Conservatively reject all IPv6 literals, including mapped/translated IPv4.
+  // Hostname checks do not pin DNS: rebinding/private DNS resolution remains a
+  // platform-dependent risk; this is not a claim of complete SSRF protection.
+  if (host.includes(":")) throw new PageAuditError(400, "IPv6 literal URLs are not supported. Use a public hostname.");
+  const octets = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host.split(".").map(Number) : null;
+  if (octets) {
+    const [a, b, c] = octets;
+    if (a === 0 || a === 10 || a === 127 || a >= 224 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) ||
+        (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+        (a === 203 && b === 0 && c === 113)) {
+      throw new PageAuditError(400, "Private, local and reserved addresses cannot be audited from the public cloud.");
+    }
+  } else if (!host.includes(".") || /(?:^|\.)(?:localhost|local|localdomain|internal|intranet|lan|home|corp|test|invalid|example|onion|arpa)$/.test(host)) {
+    throw new PageAuditError(400, "Use a publicly accessible hostname, not a local or reserved address.");
+  }
+  url.hash = "";
+  return url;
+}
+
+function cancelBody(body) {
+  // Do not await cancellation: a remote peer must not hold the error response.
+  if (body) void body.cancel().catch(() => {});
+}
+
+function abortable(promise, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) { reject(signal.reason); return; }
+    signal.addEventListener("abort", abort, { once: true });
+    Promise.resolve(promise).then((value) => {
+      signal.removeEventListener("abort", abort);
+      resolve(value);
+    }, (error) => {
+      signal.removeEventListener("abort", abort);
+      reject(error);
+    });
+  });
+}
+
+async function readBoundedText(body, maxBytes, status, message, signal) {
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await abortable(reader.read(), signal);
+      if (done) return text + decoder.decode();
+      size += value.byteLength;
+      if (size > maxBytes) throw new PageAuditError(status, message);
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch (err) {
+    void reader.cancel().catch(() => {});
+    throw err;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+// Linear source tokenizer for the public one-page endpoint. Cursors only move
+// forward; closed tags/attributes are consumed once, comments and raw-text
+// elements are skipped once. No retrying whole-document regexes, recursive DOM,
+// tag-count rejection, or overlapping element-body slices. O(bytes) time/space.
+function scanPageHtml(html) {
+  const lower = html.replace(/[A-Z]/g, (char) => char.toLowerCase());
+  const facts = { hasHtml: false, hasContent: false, hasLang: false, titleText: "", hasViewport: false,
+    hasMain: false, hasSkipLink: false, h1Count: 0, unlabeledButtons: 0, missingAlt: 0, incompleteDialogs: 0, plainText: "" };
+  const parts = [];
+  let inHead = false;
+  let button = null;
+  let link = null;
+  let titleSeen = false;
+  const addText = (text, title = false) => {
+    parts.push(text);
+    if (!title && !inHead && text.replace(/&(?:nbsp|#160|#xa0);/gi, " ").trim()) facts.hasContent = true;
+    if (!title && button && text.trim()) button.text = true;
+    if (!title && link && /skip|main/i.test(text)) link.text = true;
+  };
+  let i = 0;
+  while (i < html.length) {
+    if (html[i] !== "<") {
+      const next = html.indexOf("<", i);
+      const end = next < 0 ? html.length : next;
+      addText(html.slice(i, end)); i = end; continue;
+    }
+    if (html.startsWith("<!--", i)) {
+      const end = html.indexOf("-->", i + 4);
+      i = end < 0 ? html.length : end + 3; continue;
+    }
+    let p = i + 1;
+    const closing = html[p] === "/";
+    if (closing) p++;
+    if (html[p] === "!") {
+      const end = html.indexOf(">", p + 1);
+      if (lower.startsWith("!doctype html", p)) facts.hasHtml = true;
+      i = end < 0 ? html.length : end + 1; continue;
+    }
+    if (!/[a-z]/i.test(html[p] || "")) { addText("<"); i++; continue; }
+    const nameStart = p;
+    while (p < html.length && /[a-z0-9:_-]/i.test(html[p])) p++;
+    const name = lower.slice(nameStart, p);
+    const attrStart = p;
+    let quote = "";
+    while (p < html.length) {
+      const char = html[p];
+      if (quote) { if (char === quote) quote = ""; }
+      else if (char === "\"" || char === "'") quote = char;
+      else if (char === ">" || char === "<") break;
+      p++;
+    }
+    if (p === html.length) break; // Unterminated tag/quote: never retry its suffix.
+    if (html[p] === "<") { i = p; continue; } // Recover at next opener, no rescan.
+    const end = p;
+    i = end + 1;
+    if (closing) {
+      if (name === "head") inHead = false;
+      if (name === "button" && button) {
+        if (!button.aria && !button.text) facts.unlabeledButtons++;
+        button = null;
+      }
+      if (name === "a" && link) { if (link.text) facts.hasSkipLink = true; link = null; }
+      continue;
+    }
+    const attrs = new Map();
+    p = attrStart;
+    while (p < end) {
+      while (p < end && /[\s/]/.test(html[p])) p++;
+      const start = p;
+      while (p < end && !/[\s=/>]/.test(html[p])) p++;
+      if (p === start) { p++; continue; }
+      const attr = lower.slice(start, p);
+      while (p < end && /\s/.test(html[p])) p++;
+      let value = "";
+      if (html[p] === "=") {
+        p++;
+        while (p < end && /\s/.test(html[p])) p++;
+        const delimiter = html[p] === "\"" || html[p] === "'" ? html[p++] : "";
+        const valueStart = p;
+        while (p < end && (delimiter ? html[p] !== delimiter : !/\s/.test(html[p]))) p++;
+        value = html.slice(valueStart, p);
+        if (delimiter && p < end) p++;
+      }
+      if (!attrs.has(attr)) attrs.set(attr, value);
+    }
+    if (["html", "head", "body", "title", "main", "h1", "h2", "div", "p", "section", "article", "nav", "button", "img"].includes(name)) facts.hasHtml = true;
+    if (name === "head") inHead = true;
+    if (name === "body") inHead = false;
+    if (name === "html") facts.hasLang ||= /^[a-z]{2}/i.test(attrs.get("lang") || "");
+    if (name === "meta" && attrs.get("name")?.toLowerCase() === "viewport") facts.hasViewport = true;
+    const role = attrs.get("role")?.toLowerCase();
+    if (name === "main" || role === "main") facts.hasMain = true;
+    if (name === "h1") facts.h1Count++;
+    if (name === "img" && !attrs.has("alt")) facts.missingAlt++;
+    const aria = Boolean(attrs.get("aria-label") || attrs.get("aria-labelledby"));
+    if (name === "button" && !button) button = { aria, text: false };
+    else if (button && aria) button.aria = true;
+    if (name === "a" && (attrs.get("href") || "").startsWith("#") && attrs.get("href").length > 1) link = { text: false };
+    if ((name === "dialog" || role === "dialog" || role === "alertdialog") &&
+        (!(attrs.has("aria-label") || attrs.has("aria-labelledby")) ||
+        !(name === "dialog" || attrs.get("aria-modal")?.toLowerCase() === "true"))) facts.incompleteDialogs++;
+    if (!inHead && ["img", "input", "button", "video", "audio", "svg", "canvas"].includes(name)) facts.hasContent = true;
+    if (["script", "style", "title", "textarea"].includes(name)) {
+      // A single raw-text span consumes every unmatched nested opener. Closing
+      // candidates are checked with fixed-length names and disjoint whitespace.
+      let seek = i;
+      let close = -1;
+      let after = html.length;
+      while ((seek = lower.indexOf("</" + name, seek)) !== -1) {
+        let tail = seek + name.length + 2;
+        while (tail < html.length && /\s/.test(html[tail])) tail++;
+        if (html[tail] === ">") { close = seek; after = tail + 1; break; }
+        seek += name.length + 2;
+      }
+      if (name === "title" && !titleSeen && close >= 0) {
+        facts.titleText = html.slice(i, close).replace(/[<>]/g, " ").trim(); titleSeen = true;
+        addText(facts.titleText, true);
+      } else if (name === "textarea" && close >= 0) addText(html.slice(i, close));
+      i = after;
+    }
+  }
+  facts.plainText = parts.join(" ").replace(/\s+/g, " ").trim();
+  facts.challenge = ["cf-chl-", "challenge-platform", "verify you are human", "verify that you are human", "checking your browser", "enable javascript and cookies to continue"].some((marker) => lower.includes(marker)) || /^(?:just a moment|access denied)/i.test(facts.titleText);
+  return facts;
+}
+
+function requireAuditableHtml(html, facts) {
+  if (!html.trim() || /^\s*(?:%PDF-|[\[{])/.test(html) ||
+      !facts.hasHtml) {
+    throw new PageAuditError(422, "This URL did not return usable HTML (it may be empty or a non-HTML document).");
+  }
+  // Common interstitials are not the requested page; never audit them as success.
+  if (facts.challenge) {
+    throw new PageAuditError(422, "A bot or security challenge blocked the page. Try a public URL without a challenge or sign-in requirement.");
+  }
+  if (!facts.hasContent) {
+    throw new PageAuditError(422, "The page returned empty HTML or a JavaScript-only shell. This hosted check cannot execute JavaScript.");
+  }
+}
+
+async function fetchSinglePageHtml(initialUrl, signal) {
+  let url = initialUrl;
+  for (let hop = 0; hop <= 3; hop++) {
+    const response = await abortable(fetch(url.toString(), {
+      method: "GET", redirect: "manual", credentials: "omit", signal,
+      headers: { Accept: "text/html,application/xhtml+xml;q=0.9", "User-Agent": "ProofLab-HTML-Auditor/1.0" },
+    }), signal);
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      cancelBody(response.body);
+      const location = response.headers.get("location");
+      if (hop === 3 || !location) throw new PageAuditError(502, "The page has too many redirects or an invalid redirect destination.");
+      let target;
+      try { target = new URL(location, url).toString(); } catch {
+        throw new PageAuditError(502, "The page returned an invalid redirect destination.");
+      }
+      url = validatePageAuditUrl(target);
+      continue;
+    }
+    if (!response.ok) {
+      cancelBody(response.body);
+      throw new PageAuditError(502, "The page returned an unsuccessful HTTP status. Check that the URL is public and available.");
+    }
+    const type = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+    if (type !== "text/html" && type !== "application/xhtml+xml") {
+      cancelBody(response.body);
+      throw new PageAuditError(422, "This URL must return an HTML page, not a PDF, JSON or other document.");
+    }
+    if (Number(response.headers.get("content-length")) > 600000) {
+      cancelBody(response.body);
+      throw new PageAuditError(422, "The HTML page exceeds the 600 KB inspection limit.");
+    }
+    const html = await readBoundedText(response.body, 600000, 422, "The HTML page exceeds the 600 KB inspection limit.", signal);
+    const facts = scanPageHtml(html);
+    requireAuditableHtml(html, facts);
+    return { url, html, facts, status: response.status };
+  }
+}
+
+// Best-effort per-isolate throttle only: not a global/distributed rate limit.
+// CF supplies this header in production; absent-header environments are not
+// throttled. No bindings, external storage, keys or paid services are required.
+const pageAuditBuckets = new Map();
+function pageAuditRateLimited(request) {
+  const ip = request.headers.get("CF-Connecting-IP")?.trim().slice(0, 64);
+  if (!ip) return false;
+  const now = Date.now();
+  for (const [key, bucket] of pageAuditBuckets) {
+    if (bucket.expires <= now) pageAuditBuckets.delete(key);
+  }
+  let bucket = pageAuditBuckets.get(ip);
+  if (!bucket) {
+    if (pageAuditBuckets.size >= 1024) return true;
+    bucket = { count: 0, expires: now + 60000 };
+    pageAuditBuckets.set(ip, bucket);
+  }
+  if (bucket.count >= 10) return true;
+  bucket.count++;
+  return false;
+}
+
+async function auditSinglePage(request) {
+  if (request.method === "GET") {
+    return jsonResponse(200, { mode: "edge-html", checks: PAGE_AUDIT_CHECKS, limitations: PAGE_AUDIT_LIMITATIONS });
+  }
+  if (request.method !== "POST") return jsonResponse(405, { error: "Method not allowed. Use GET or POST." });
+  if (pageAuditRateLimited(request)) {
+    cancelBody(request.body);
+    return jsonResponse(429, { error: "Too many page checks. Please try again in one minute." });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new PageAuditError(504, "The HTML check timed out after its 8-second limit.")), 8000);
+  try {
+    if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
+      cancelBody(request.body);
+      throw new PageAuditError(415, "Request Content-Type must be application/json.");
+    }
+    if (Number(request.headers.get("content-length")) > 8192) {
+      cancelBody(request.body);
+      throw new PageAuditError(413, "Request body exceeds the 8 KiB limit.");
+    }
+    const rawBody = await readBoundedText(request.body, 8192, 413, "Request body exceeds the 8 KiB limit.", controller.signal);
+    let body;
+    try { body = JSON.parse(rawBody); } catch {
+      throw new PageAuditError(400, "Request body must be valid JSON.");
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new PageAuditError(400, "Request body must be a JSON object containing url.");
+    const result = await fetchSinglePageHtml(validatePageAuditUrl(body.url), controller.signal);
+    const { url, html } = result;
+    const report = inspectHtmlSite("Page", url, result.status, 0, html, result.facts);
+    return jsonResponse(200, {
+      mode: "edge-html", page: url.toString(),
+      checks: PAGE_AUDIT_CHECKS, limitations: PAGE_AUDIT_LIMITATIONS,
+      findings: report.findings.filter((finding) => finding.category !== "performance").map((finding) => ({
+        id: finding.id, title: "HTML observation: " + finding.title, severity: finding.severity,
+        userImpact: finding.whyItMatters, suggestedFix: finding.howToFix,
+      })),
+      screenshots: [],
+    });
+  } catch (err) {
+    return jsonResponse(err instanceof PageAuditError ? err.status : 502, {
+      error: err instanceof PageAuditError ? err.message : "Could not fetch this public HTML page. Check that it is online and accessible without signing in.",
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default {
   async fetch(request, _env, ctx) {
     const reqUrl = new URL(request.url);
     const pathname = reqUrl.pathname;
+
+    if (pathname === "/api/prooflab/audit-page") return auditSinglePage(request);
 
     if (pathname === "/api/prooflab/audits" && request.method === "GET") {
       return jsonResponse(200, { schemaVersion: "2.0", mode: "public-edge", runs: [] });
@@ -436,6 +781,10 @@ export default {
           hint: "Ensure both URLs are online and publicly accessible over HTTPS or HTTP.",
         });
       }
+    }
+
+    if (pathname.startsWith("/api/prooflab/")) {
+      return jsonResponse(404, { error: "Unknown ProofLab API endpoint." });
     }
 
     // Serve static SPA from pages-dist with immutable commit cache key

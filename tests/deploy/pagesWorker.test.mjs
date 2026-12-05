@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
@@ -7,9 +6,44 @@ const originalSha = '9e912cb949dabc636f24d6adde40f376ef01316a';
 const buildScript = new URL('../../deploy/build-pages-worker.mjs', import.meta.url);
 const build = (sha) => execFileSync(process.execPath, [buildScript.pathname, sha], { encoding: 'utf8' });
 
-test('preserves the exact previously deployed edge service when using its original bundle pin', () => {
-  assert.equal(createHash('sha256').update(build(originalSha)).digest('hex'),
-    'bc5f73250151cbaa5e4fe94972b09c84a1ab8c51f4528297d5dd79a0ba59cfa8');
+test('preserves the hosted A/B HTML engine and v2 response contract with a new endpoint present', async () => {
+  const { default: worker } = await import(`data:text/javascript;base64,${Buffer.from(build(originalSha)).toString('base64')}`);
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  const bad = '<html><body><button></button><img src="x"><div role="dialog"></div><p>Save 20% and get 30%</p></body></html>';
+  const good = '<html lang="en"><head><title>Good</title><meta name="viewport" content="width=device-width"></head><body><a href="#main">Skip to main content</a><main id="main"><h1>Good</h1><button>Continue</button><img alt="Example" src="x"></main></body></html>';
+  globalThis.fetch = async (url) => {
+    requested.push(String(url));
+    return new Response(String(url).includes('/version-a') ? bad : good, { headers: { 'Content-Type': 'text/html' } });
+  };
+  try {
+    const response = await worker.fetch(new Request('https://prooflab.pages.dev/api/prooflab/audit-ab', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urlA: 'https://public.example.net/version-a', urlB: 'https://public.example.net/version-b', labelA: 'Before', labelB: 'After', userGoal: 'Compare markup' }),
+    }), {}, {});
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.schemaVersion, '2.0');
+    assert.equal(body.auditMode, 'edge-html');
+    assert.equal(body.verdict, 'B_FEWER_ISSUES');
+    assert.equal(body.userGoal, 'Compare markup');
+    assert.equal(body.siteA.label, 'Before');
+    assert.equal(body.siteB.label, 'After');
+    assert.deepEqual(body.siteA.findings.map((finding) => finding.id), [
+      'edge-html-lang', 'edge-doc-title', 'edge-mobile-viewport', 'edge-main-landmark',
+      'edge-skip-link', 'edge-missing-h1', 'edge-unlabeled-buttons', 'edge-missing-alt',
+      'edge-modal-markup', 'edge-contradictory-copy',
+    ]);
+    assert.equal(body.siteA.totalIssueCount, body.siteA.findings.length);
+    assert.equal(body.siteA.accessibilityIssueCount + body.siteA.uxIssueCount, body.siteA.totalIssueCount);
+    assert.equal(body.siteA.caughtBeyondStaticScannersCount, 2);
+    assert.equal(body.siteB.totalIssueCount, 0);
+    for (const finding of body.siteA.findings) {
+      for (const key of ['ruleId', 'severity', 'category', 'title', 'whyItMatters', 'howToFix', 'codeFix']) assert.equal(typeof finding[key], 'string');
+      assert.equal(typeof finding.wcagCriterion.id, 'string');
+    }
+    assert.deepEqual(requested, ['https://public.example.net/version-a', 'https://public.example.net/version-b']);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('rejects missing, abbreviated, or malformed pins', () => {

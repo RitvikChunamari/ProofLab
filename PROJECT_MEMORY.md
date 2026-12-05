@@ -57,6 +57,10 @@ The user approved the Spark-inspired pink, white, and black redesign and request
 
 This is a website-only release; the separate unfinished local single-page audit backend is not included. Hosted single-page setup routes visitors to the existing MCP assistant workflow. The production Pages deployment retains the prior A/B edge service and pins its static bundle to an exact `pages-dist` commit. See `docs/website-release-2026-12-04.md` for the release boundary, deployment procedure, and inherited dependency advisories.
 
+## Hosted One-Page URL Audit
+
+The hosted one-page URL field is connected to the same HTML inspection rules as A/B audits, with a forward-only tokenizer for the public one-page route to avoid synchronous regex stalls on malformed input. It needs no browser extension: the Worker fetches the public page. This is not the unfinished local Playwright dashboard backend, which remains separate and excluded. Keep edge reports labeled as hosted HTML checks, disclose no JavaScript execution or full-site crawl, and show errors rather than success for blocked/non-HTML pages. See `docs/hosted-one-page-audit.md`.
+
 ## Verification Commands
 - `npm test` (v1 + `/audits` component BDD tests, Vitest jsdom)
 - `npm run test:v2` (ProofLab 2.0 core, adapter-web, MCP, CLI, skill host-compat, and BDD Examples A-H suites, Vitest node)
